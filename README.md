@@ -4,7 +4,7 @@
 
 ## 在线使用
 
-- GitHub Pages：<https://syabin.github.io/PipeRegistry/>
+- GitHub Pages：<https://syabin.github.io/PipeGradeTable/>
 - 本地使用：直接双击 `index.html` 即可（推荐 Chrome / Edge 等现代浏览器）。
 
 ## 功能特性
@@ -56,7 +56,7 @@
 ## 文件结构
 
 ```
-PipeRegistry/
+管道等级表/
 ├── index.html   # 主页面（结构 + 样式 + 全部逻辑，单文件零依赖）
 └── README.md
 ```
