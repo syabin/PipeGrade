@@ -4,7 +4,7 @@
 
 ## 在线使用
 
-- GitHub Pages：<https://syabin.github.io/PipeGradeTable/>
+- GitHub Pages：<https://syabin.github.io/PipeGrade/>
 - 本地使用：直接双击 `index.html` 即可（推荐 Chrome / Edge 等现代浏览器）。
 
 ## 功能特性
@@ -51,12 +51,12 @@
 - **自动暂存**：登记行每 15 秒自动暂存，下次打开可询问恢复。
 - **项目存档**：IndexedDB 本地保存多份存档，支持搜索、排序、按管道等级分组、分页、批量导出 / 删除、撤回、覆盖指定存档；导入、清空等操作前自动生成快照。
 - **整机备份**：`🗄 数据` 可导出 / 导入整机备份 JSON（当前登记表 + 本机存档），可分别选择覆盖登记表或合并 / 覆盖存档库。
-- **GitHub 云存档**：可把项目信息、登记表与存档同步到自己的 GitHub 仓库（默认 `syabin/task-data` → `PipeRegistry/pipe-registry-data.json`），支持测试连接、上传、拉取、差异对比与冲突保护；超过 1MB 自动走 Git Blobs API；修改后可按需自动上传，换电脑拉取即可恢复。
+- **GitHub 云存档**：可把项目信息、登记表与存档同步到自己的 GitHub 仓库（默认 `syabin/task-data` → `PipeGrade/pipe-grade-data.json`），支持测试连接、上传、拉取、差异对比与冲突保护；超过 1MB 自动走 Git Blobs API；修改后可按需自动上传，换电脑拉取即可恢复。
 
 ## 文件结构
 
 ```
-管道等级表/
+PipeGrade/
 ├── index.html   # 主页面（结构 + 样式 + 全部逻辑，单文件零依赖）
 └── README.md
 ```

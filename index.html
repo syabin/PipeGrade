@@ -511,7 +511,7 @@ table.grid td.mod .mod-star{position:absolute;left:4px;top:4px;margin:0}
       <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px">把「项目信息 + 当前管道等级表 + 本机存档库」备份到你自己的 GitHub 仓库（一个 JSON 文件）。换电脑或多人协作时用「从 GitHub 拉取」恢复。与 EquipmentList 共用 <code>syabin/task-data</code> 时请用不同文件路径，互不干扰。</div>
       <div style="display:grid;grid-template-columns:1fr 1.5fr .6fr;gap:10px">
         <div><label>仓库（owner/repo）</label><input type="text" id="ghRepo" placeholder="syabin/task-data" autocomplete="off"></div>
-        <div><label>文件路径</label><input type="text" id="ghPath" placeholder="PipeRegistry/pipe-registry-data.json" autocomplete="off"></div>
+        <div><label>文件路径</label><input type="text" id="ghPath" placeholder="PipeGrade/pipe-grade-data.json" autocomplete="off"></div>
         <div><label>分支</label><input type="text" id="ghBranch" placeholder="main" autocomplete="off"></div>
       </div>
       <div style="margin-top:10px"><label>访问令牌 (PAT)</label><input type="password" id="ghToken" placeholder="ghp_… 或 fine-grained token（需该仓库 Contents 读写权限）" autocomplete="off"></div>
@@ -1321,7 +1321,7 @@ function purgeAutoArchives(){
 /* ====== 导出 / 导入（存档 JSON、整机备份 JSON） ====== */
 function downloadJson(data,filename){downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),filename);}
 function exportFullData(){
-  const data={app:"PipeRegistry",version:4,exportTime:new Date().toISOString(),
+  const data={app:"PipeGrade",version:4,exportTime:new Date().toISOString(),
     meta:{no:projMeta.no,name:projMeta.name,ver:projMeta.ver},
     records:JSON.parse(snapshotRecords()),
     archives:JSON.parse(JSON.stringify(getArchives()))};
@@ -1396,7 +1396,7 @@ function doImportFullData(obj,mode){
 }
 function exportArchives(list,single){
   if(!list.length){toast("暂无存档可导出");return;}
-  const data={app:"PipeRegistry",version:ARCHIVE_EXPORT_VERSION,exportTime:new Date().toISOString(),archives:list};
+  const data={app:"PipeGrade",version:ARCHIVE_EXPORT_VERSION,exportTime:new Date().toISOString(),archives:list};
   const fn="管道等级表存档_"+stampName()+(single?"_"+safeFile(list[0].name):"")+".json";
   downloadJson(data,fn);
   toast("已导出 "+list.length+" 个存档");
@@ -1720,7 +1720,7 @@ function initArchiveSystem(){
 /* ==================== 3.5 云存档（GitHub Contents API，参照 EquipmentList） ==================== */
 const GH_API="https://api.github.com";
 const LS_GH_CFG="pipe_gh_config_v1",LS_GH_TOKEN="pipe_gh_token_v1",LS_GH_SYNC="pipe_gh_sync_v1";
-const GH_DEF_REPO="syabin/task-data",GH_DEF_PATH="PipeRegistry/pipe-registry-data.json",GH_DEF_BRANCH="main";
+const GH_DEF_REPO="syabin/task-data",GH_DEF_PATH="PipeGrade/pipe-grade-data.json",GH_DEF_BRANCH="main";
 let _ghTokenMemory="",_ghAutoTimer=null,_ghAutoBusy=false,_ghSuppressAuto=false;
 
 function ghVal(id){const el=$("#"+id);return el?String(el.value||"").trim():"";}
@@ -1741,6 +1741,7 @@ function ghSaveConfig(){
 }
 function ghLoadConfig(){
   let cfg={};try{cfg=JSON.parse(localStorage.getItem(LS_GH_CFG)||"{}");}catch(e){}
+  if(cfg.path==="PipeRegistry/pipe-registry-data.json")cfg.path=GH_DEF_PATH;/* 旧默认路径迁移到 PipeGrade */
   const fill=(id,k,def)=>{const el=$("#"+id);if(el)el.value=cfg[k]||def;};
   fill("ghRepo","repo",GH_DEF_REPO);fill("ghPath","path",GH_DEF_PATH);fill("ghBranch","branch",GH_DEF_BRANCH);
   const chk=(id,k,def)=>{const el=$("#"+id);if(el)el.checked=cfg[k]===undefined?def:!!cfg[k];};
@@ -1757,7 +1758,7 @@ function ghSetSync(o){try{localStorage.setItem(LS_GH_SYNC,JSON.stringify(o));}ca
 /* 云存档内容 = 项目信息 + 当前登记表 + 本机存档库（与「导出整机备份 JSON」同构；直接引用，序列化时只读） */
 async function buildCloudData(withMeta){
   const cfg=ghConfig();
-  const data={app:"PipeRegistry",version:4,meta:{no:projMeta.no,name:projMeta.name,ver:projMeta.ver},records:records};
+  const data={app:"PipeGrade",version:4,meta:{no:projMeta.no,name:projMeta.name,ver:projMeta.ver},records:records};
   if(cfg.includeArchives)data.archives=getArchives();
   if(withMeta)data.exportTime=new Date().toISOString();
   return data;
