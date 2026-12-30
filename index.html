@@ -1,0 +1,3284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>管道等级表</title>
+<style>
+:root{
+  --bg:#f3f6fa; --panel:#ffffff; --panel2:#f8fafc; --ink:#1e293b; --muted:#64748b;
+  --line:#e2e8f0; --line2:#cbd5e1; --brand:#1d4ed8; --brand-soft:#eff6ff;
+  --ok:#0f766e; --ok-soft:#ecfdf5; --warn:#b45309; --warn-soft:#fffbeb;
+  --danger:#b91c1c; --danger-soft:#fef2f2; --shadow:0 1px 3px rgba(15,23,42,.08),0 8px 24px rgba(15,23,42,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:13px;overflow-x:hidden}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border:1px solid var(--line2);border-radius:6px;background:#fff;color:var(--ink);font-weight:500;white-space:nowrap;transition:.15s}
+.btn:hover{border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:#1e40af;color:#fff}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.danger{color:var(--danger);border-color:#fecaca}
+.btn.danger:hover{background:var(--danger-soft);border-color:var(--danger);color:var(--danger)}
+.btn.sm{padding:3px 7px;font-size:12px;border-radius:5px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input[type=text],select,textarea{width:100%;padding:6px 8px;border:1px solid var(--line2);border-radius:5px;background:#fff;outline:none;transition:.15s}
+input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+textarea{resize:vertical;min-height:46px;line-height:1.5}
+label{display:block;color:var(--muted);font-size:12px;margin-bottom:4px;font-weight:500}
+.hidden{display:none!important}
+/* 文件选择输入常驻屏幕外（不用 display:none）：触发“选择文件”窗口更稳定、无额外延迟 */
+.file-off{position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
+
+/* top bar */
+.topbar{height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:40;min-width:0}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;white-space:nowrap;flex:none}
+.logo .mark{width:27px;height:27px;border-radius:7px;background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;display:grid;place-items:center;font-size:14px}
+.tpl-group{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);min-width:0;flex:0 1 auto}
+.tpl-group .btn,.tpl-group .ref-dot,.tpl-group .menu-wrap,.tpl-group .tpl-meta{flex:none}
+#tplText{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ref-dot{width:8px;height:8px;border-radius:50%;background:#cbd5e1;flex:none}
+.ref-dot.loaded{background:var(--ok)}
+.ref-dot.cached{background:var(--warn)}
+.tpl-meta{font-size:11px;color:#94a3b8;white-space:nowrap}
+.autosave-time{font-size:11px;color:#94a3b8;min-width:84px;white-space:nowrap;text-align:right}
+.spacer{flex:1 1 0;min-width:0}
+.top-actions{display:flex;align-items:center;gap:6px;flex:none}
+.menu-wrap{position:relative}
+.menu-panel{position:absolute;left:0;top:calc(100% + 5px);min-width:190px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:5px;z-index:50;display:none}
+.menu-panel.show{display:block}
+.menu-item{padding:7px 10px;border-radius:5px;cursor:pointer;font-size:12px;white-space:nowrap}
+.menu-item:hover{background:var(--brand-soft);color:var(--brand)}
+.menu-sep{height:1px;background:var(--line);margin:4px 0}
+
+/* template banner */
+#refBanner{background:#fffbeb;border-bottom:1px solid #fde68a;padding:11px 18px;display:none;align-items:center;gap:14px;flex-wrap:wrap}
+#refBanner.show{display:flex}
+#refBanner .bi{font-size:24px}
+#refBanner h3{margin:0 0 3px;font-size:14px;color:#92400e}
+#refBanner p{margin:0;color:#a16207;font-size:12px;line-height:1.6}
+#refBanner.drop-over{background:#dbeafe;border-bottom-color:var(--brand)}
+#parseInline{display:none;align-items:center;gap:10px;margin-left:auto;font-size:12px;color:var(--brand)}
+#parseInline .bar{width:120px;height:6px;background:#e2e8f0;border-radius:99px;overflow:hidden}
+#parseInline .bar i{display:block;height:100%;width:0;background:var(--brand);transition:width .2s}
+
+/* layout */
+#workspace{height:calc(100vh - 52px)}
+.layout{display:flex;height:100%;overflow:hidden}
+
+/* picker (left) */
+.picker{width:420px;flex:none;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;overflow:hidden}
+.pk-head{padding:11px 14px 9px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#f8fbff,#fff)}
+.pk-title{font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px}
+.pk-steps{font-size:11px;color:var(--muted);font-weight:400;margin-top:3px;line-height:1.5}
+.pk-body{flex:1;overflow:auto;padding:12px 14px 20px}
+.pk-field{margin-bottom:10px}
+.pk-field label{display:flex;justify-content:space-between}
+.pk-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mat-wrap{position:relative}
+.mat-list{position:absolute;left:0;right:0;top:calc(100% + 4px);max-height:270px;overflow:auto;background:#fff;border:1px solid var(--line2);border-radius:8px;box-shadow:var(--shadow);z-index:35}
+.mat-item{padding:7px 10px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;border-bottom:1px solid #f1f5f9}
+.mat-item:hover,.mat-item.hl{background:var(--brand-soft)}
+.mat-item .mv{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mat-item .mc{color:#94a3b8;font-size:11px;white-space:nowrap}
+.mat-item .ck{width:14px;height:14px;flex:none;border:1px solid var(--line2);border-radius:3px;background:#fff;display:grid;place-items:center;font-size:10px;line-height:1;color:#fff}
+.mat-item.on{background:var(--brand-soft)}
+.mat-item.on .ck{background:var(--brand);border-color:var(--brand)}
+.mat-tip{padding:6px 10px;font-size:11px;color:var(--muted);background:var(--panel2);border-bottom:1px solid #f1f5f9;display:flex;justify-content:space-between;gap:8px;position:sticky;top:0}
+.mat-tip b{color:var(--brand)}
+.mat-empty{padding:12px;color:var(--muted);font-size:12px;text-align:center}
+.src-tag{display:inline-block;min-width:15px;text-align:center;font-size:10px;padding:0 3px;border-radius:3px;background:#eef2ff;color:#3730a3;margin-right:3px}
+
+.cond-chips{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 8px;min-height:1px}
+.cond-chip{display:inline-flex;align-items:center;gap:4px;background:var(--brand-soft);color:#1e3a8a;border:1px solid #bfdbfe;border-radius:99px;padding:2px 4px 2px 9px;font-size:11px}
+.cond-chip button{border:none;background:#bfdbfe;color:#1e3a8a;width:15px;height:15px;border-radius:50%;line-height:1;font-size:11px;padding:0;display:grid;place-items:center}
+.cond-chip button:hover{background:var(--brand);color:#fff}
+
+.cand-head{display:flex;align-items:center;gap:8px;padding:7px 0 6px;border-top:1px solid var(--line);margin-top:2px;font-size:12px;color:var(--muted)}
+.cand-head b{color:var(--ink);font-size:14px}
+.cand-hint{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cand-hint.ok{color:var(--ok);font-weight:600}
+
+.facets{margin-bottom:8px}
+.facet-block{border:1px solid #fde68a;background:#fffdf5;border-radius:8px;padding:9px 10px;margin-bottom:8px}
+.facet-block.unique{border-color:#a7f3d0;background:var(--ok-soft);color:var(--ok);font-weight:600;font-size:12px;padding:10px}
+.facet-block.none{border-color:#fecaca;background:var(--danger-soft);color:#991b1b;font-size:12px;line-height:1.6;padding:10px}
+.facet-block.tip{border-color:#bfdbfe;background:var(--brand-soft);color:#1e3a8a;font-size:12px;line-height:1.7;padding:10px}
+.facet-tt{font-size:11px;color:#92400e;font-weight:700;margin-bottom:6px}
+.facet-group{display:flex;align-items:flex-start;gap:6px;margin-bottom:5px}
+.fg-name{flex:none;width:96px;font-size:11px;color:#78350f;line-height:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fg-vals{display:flex;flex-wrap:wrap;gap:4px}
+.fchip{border:1px solid #fcd34d;background:#fff;border-radius:99px;padding:1px 8px;font-size:11px;line-height:19px;color:#78350f;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fchip:hover{background:#fef3c7;border-color:#f59e0b}
+.fchip i{font-style:normal;color:#b45309;font-weight:700;margin-left:3px;font-size:10px}
+.same-line{font-size:11px;color:#92400e;border-top:1px dashed #fde68a;padding-top:6px;margin-top:6px;line-height:1.6}
+
+.cand{border:1px solid var(--line);border-radius:8px;padding:8px 9px;margin-bottom:7px;background:#fff;transition:.12s}
+.cand:hover{border-color:#93c5fd;box-shadow:0 1px 6px rgba(37,99,235,.08)}
+.cand.one{border-color:#34d399;background:#f0fdf4}
+.cand-l1{display:flex;align-items:center;gap:7px;min-width:0}
+.cand-l1 .g{flex:none;background:#eef2ff;color:#3730a3;font-weight:700;font-size:11px;padding:1px 6px;border-radius:4px}
+.cand-l1 .mat{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cand-l1 .cd{color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.cand-l1 .ops{flex:none;display:flex;gap:4px}
+.cand-l2{color:#475569;font-size:11px;margin-top:5px;line-height:1.6;word-break:break-all}
+.cand-l3{color:#94a3b8;font-size:11px;margin-top:3px;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cand-detail{margin-top:8px;border-top:1px dashed var(--line);padding-top:7px}
+.cand-detail table{border-collapse:collapse;width:100%;font-size:11px}
+.cand-detail td{padding:3px 4px;border-bottom:1px solid #f1f5f9;vertical-align:top;word-break:break-all}
+.cand-detail td.k{color:var(--muted);width:38%;white-space:nowrap}
+.pk-empty{color:var(--muted);font-size:12px;line-height:1.8;border:1px dashed var(--line2);border-radius:8px;padding:14px;background:var(--panel2)}
+
+/* project table (right) */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.toolbar{display:flex;align-items:center;gap:8px;padding:9px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.toolbar .t-title{font-weight:700;font-size:14px;margin-right:4px}
+.toolbar .search{width:150px}
+.pm-box{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border:1px dashed var(--line2);border-radius:6px;background:var(--panel2)}
+.pm-box input{padding:3px 6px;font-size:12px;height:26px}
+#pmNo{width:84px}#pmName{width:132px}
+.pm-ver{display:inline-flex;align-items:center;gap:2px;font-size:12px;color:var(--muted);white-space:nowrap}
+#pmVer{width:36px;text-align:center}
+.stat{display:flex;gap:14px;margin-left:auto;font-size:12px;color:var(--muted)}
+.stat b{color:var(--ink)}
+.table-wrap{flex:1;overflow:auto;background:#fff}
+table.grid{border-collapse:collapse;width:max-content;min-width:100%;font-size:12px}
+table.grid th{position:sticky;top:0;z-index:5;background:#f1f5f9;color:#334155;font-weight:600;text-align:left;padding:7px 8px;border-bottom:2px solid var(--line2);border-right:1px solid var(--line);white-space:nowrap;vertical-align:bottom}
+table.grid th small{display:block;color:#94a3b8;font-weight:500;font-size:10px;margin-bottom:2px}
+table.grid td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid #eef2f7;white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis}
+table.grid tbody tr:hover{background:#f8fbff;cursor:pointer}
+table.grid tbody tr.sel{background:var(--brand-soft)}
+table.grid td.sticky-l,table.grid th.sticky-l{position:sticky;left:0;background:#fff;z-index:3;border-right:1px solid var(--line2);min-width:128px;text-align:center}
+table.grid th.sticky-l{background:#f1f5f9;z-index:6}
+table.grid tbody tr:hover td.sticky-l{background:#f8fbff}
+table.grid tbody tr.sel td.sticky-l{background:var(--brand-soft)}
+table.grid td.sticky-l .btn{margin:0 1px}
+table.grid td.sticky-l{min-width:154px}
+table.grid tbody tr.dragging{opacity:.45;background:#eff6ff}
+table.grid tbody tr.dragging td{background:#eff6ff}
+table.grid tbody tr.drag-over-top td{border-top:2px solid var(--brand);box-shadow:inset 0 2px 0 -1px var(--brand)}
+table.grid tbody tr.drag-over-bottom td{border-bottom:2px solid var(--brand)}
+.drag-h{display:inline-block;cursor:grab;color:#94a3b8;font-size:12px;letter-spacing:-1px;line-height:1;padding:2px 4px;margin-right:2px;border-radius:4px;user-select:none;-webkit-user-drag:element;vertical-align:middle}
+.drag-h:hover{color:var(--brand);background:var(--brand-soft)}
+.drag-h:active{cursor:grabbing}
+table.grid td.st{text-align:center}
+table.grid th.sortable{cursor:pointer;user-select:none}
+table.grid th.sortable:hover{background:#e8eefb}
+table.grid th.sortable .sarrow{font-style:normal;color:#b6c2d2;font-size:10px;margin-left:3px}
+table.grid th.sortable.on{color:var(--brand);background:#eff6ff}
+table.grid th.sortable.on .sarrow{color:var(--brand)}
+.badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:600;background:#eef2ff;color:#3730a3}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.badge.gray{background:#f1f5f9;color:var(--muted)}
+.mod-star{color:#dc2626;font-weight:800;font-size:14px;line-height:1;margin-left:3px;vertical-align:top;cursor:help}
+table.grid td.mod{position:relative;padding-left:17px}
+table.grid td.mod .mod-star{position:absolute;left:4px;top:4px;margin:0}
+.empty{padding:56px 20px;text-align:center;color:var(--muted);font-size:13px;line-height:1.9}
+.empty .big{font-size:34px;margin-bottom:8px;opacity:.45}
+
+/* drawer */
+#drawerMask{position:fixed;inset:0;background:rgba(15,23,42,.32);z-index:60;display:none}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(680px,100vw);background:#fff;z-index:61;box-shadow:-8px 0 32px rgba(15,23,42,.16);display:none;flex-direction:column}
+.drawer-head{padding:12px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.drawer-head h3{margin:0;font-size:15px}
+.drawer-body{flex:1;overflow:auto;padding:14px 18px}
+.drawer-foot{padding:10px 18px;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;background:var(--panel2)}
+.section{border:1px solid var(--line);border-radius:9px;margin-bottom:13px;overflow:hidden}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#f8fafc;border-bottom:1px solid var(--line)}
+.section-head b{font-size:13px}
+.section-head .hint{font-size:11px;color:var(--muted)}
+.section-body{padding:12px}
+.form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 12px}
+.form-grid.three{grid-template-columns:repeat(3,1fr)}
+.field.full{grid-column:1/-1}
+.seq-line{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);margin-bottom:10px}
+.seq-line b{color:var(--ink);font-size:13px}
+.chg-line{font-size:12px;color:var(--warn);margin-right:auto;padding-left:4px}
+
+/* confirm & toast */
+#confirmMask{position:fixed;inset:0;background:rgba(15,23,42,.4);z-index:230;display:none;align-items:center;justify-content:center;padding:20px}
+#confirmBox{width:min(480px,100%);background:#fff;border-radius:10px;box-shadow:var(--shadow);padding:20px}
+#confirmBox h4{margin:0 0 8px;font-size:15px}
+#confirmBox p{margin:0 0 18px;color:var(--muted);line-height:1.75;white-space:pre-line}
+#confirmBox .foot{display:flex;justify-content:flex-end;gap:8px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#0f172a;color:#fff;padding:9px 16px;border-radius:7px;z-index:240;opacity:0;pointer-events:none;transition:.25s;font-size:12px;box-shadow:var(--shadow);max-width:80vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ===== 存档面板（照搬 EquipmentList 存档系统样式） ===== */
+.archive-overlay{position:fixed;inset:0;background:rgba(15,23,42,.38);z-index:100;display:none;align-items:flex-start;justify-content:center;padding-top:40px}
+.archive-overlay.show{display:flex}
+.archive-panel{background:#fff;border-radius:10px;width:760px;max-width:94vw;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(15,23,42,.22);border:1px solid var(--line)}
+.archive-header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.archive-header h3{font-size:15px;font-weight:600;margin:0}
+.archive-header .btn{font-size:11px}
+.archive-toolbar{padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.archive-toolbar input,.archive-toolbar select,.mini-panel input{padding:5px 8px;border:1px solid var(--line);border-radius:5px;font-size:12px;font-family:inherit;outline:none;background:#fff;color:var(--ink)}
+.archive-toolbar input{width:auto}
+.archive-toolbar select{width:auto;max-width:170px}
+.archive-toolbar input:focus,.archive-toolbar select:focus,.mini-panel input:focus{border-color:var(--brand);box-shadow:none}
+.archive-toolbar #archSearch{flex:1;min-width:160px}
+.archive-quota{font-size:11px;color:var(--muted);margin-left:auto;white-space:nowrap}
+.archive-quota.warn{color:var(--warn);font-weight:600}
+.archive-bulkbar{padding:8px 16px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);background:#f8fafc}
+.archive-bulkbar label{font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;margin:0}
+.archive-bulkbar .btn{font-size:11px;padding:3px 8px}
+.archive-body{flex:1;overflow-y:auto;padding:10px 16px;min-height:130px}
+.archive-empty{text-align:center;padding:28px 16px;color:var(--muted)}
+.archive-empty .icon{font-size:32px;margin-bottom:8px}
+.archive-list{display:flex;flex-direction:column;gap:8px}
+.archive-item{background:#fff;border:1px solid var(--line);border-radius:7px;padding:9px 11px;display:flex;gap:10px;align-items:flex-start;transition:border-color .12s,background .12s}
+.archive-item:hover{border-color:var(--brand);background:var(--panel2)}
+.archive-item.is-current{border-color:var(--brand);background:#eff6ff;box-shadow:inset 3px 0 0 var(--brand)}
+.archive-item.is-auto{background:#f8fafc}
+.archive-item-main{flex:1;min-width:0}
+.archive-item-header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.archive-item-name{font-size:13px;font-weight:600;color:var(--ink);word-break:break-all;cursor:pointer;border-bottom:1px dashed transparent}
+.archive-item-name:hover{color:var(--brand);border-bottom-color:var(--brand)}
+.archive-item-time{font-size:10px;color:#94a3b8;margin-left:auto;white-space:nowrap}
+.archive-badge{font-size:10px;padding:1px 6px;border-radius:10px;background:#eef2ff;color:#4f46e5;white-space:nowrap}
+.archive-badge.auto{background:#f1f5f9;color:#64748b}
+.archive-badge.import{background:#ecfdf5;color:#047857}
+.archive-badge.cloud{background:#eff6ff;color:#1d4ed8}
+.archive-item-sub{font-size:11px;color:var(--muted);margin-top:3px;word-break:break-all}
+.archive-item-note{font-size:11px;color:var(--muted);margin-top:3px;word-break:break-all}
+.archive-item-meta{display:flex;gap:10px;flex-wrap:wrap;font-size:10px;color:var(--muted);margin-top:5px}
+.archive-item-actions{display:flex;gap:4px;align-items:center;margin-top:8px}
+.archive-item-actions .btn{font-size:10px;padding:2px 7px}
+.archive-item-check{margin-top:3px}
+.archive-more{position:relative}
+.archive-more>summary{list-style:none;cursor:pointer;font-size:10px;padding:2px 7px;border:1px solid var(--line);border-radius:4px;color:var(--muted);white-space:nowrap;user-select:none}
+.archive-more>summary::-webkit-details-marker{display:none}
+.archive-more>summary:hover{border-color:var(--brand);color:var(--brand)}
+.archive-more-menu{position:absolute;left:0;top:calc(100% + 3px);z-index:60;display:none;flex-direction:column;gap:2px;min-width:96px;padding:4px;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.archive-more[open] .archive-more-menu{display:flex}
+.archive-more-menu .btn{width:100%;text-align:left;font-size:10px;padding:3px 8px;justify-content:flex-start}
+.archive-pager{padding:8px 16px;display:flex;gap:6px;align-items:center;justify-content:center;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.archive-pager:empty{display:none}
+.archive-pager .btn{font-size:11px;padding:2px 8px}
+.archive-save-form{padding:10px 16px;border-top:1px solid var(--line);background:#f8fafc;border-radius:0 0 10px 10px}
+.archive-save-row{display:flex;gap:6px;align-items:center}
+.archive-save-row input{width:auto;flex:1;min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:5px;font-size:12px;font-family:inherit;outline:none}
+.archive-save-row input:focus{border-color:var(--brand);box-shadow:none}
+.archive-save-row #archName{flex:1.2}
+.archive-save-row .btn{font-size:11px;padding:4px 12px}
+.archive-hint{font-size:10px;color:#94a3b8;margin-top:6px;line-height:1.6}
+.archive-groups{display:flex;flex-direction:column;gap:10px}
+.archive-group{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.archive-group-head{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#f1f5f9;cursor:pointer;user-select:none;border-bottom:1px solid var(--line)}
+.archive-group.collapsed .archive-group-head{border-bottom:none}
+.archive-group-head:hover{background:#e8eef7}
+.archive-group-arrow{font-size:11px;color:var(--muted);width:12px;flex-shrink:0}
+.archive-group-name{font-size:13px;font-weight:600;color:var(--ink);word-break:break-all}
+.archive-group-count{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap}
+.archive-group-pick{font-size:10px;padding:2px 8px;flex-shrink:0;white-space:nowrap}
+.archive-group-body{padding:8px 10px 10px}
+.archive-group-body .archive-list{gap:6px}
+/* 通用选择 / 输入弹窗 + 撤回提示条 */
+.mini-overlay{position:fixed;inset:0;background:rgba(15,23,42,.38);z-index:250;display:none;align-items:center;justify-content:center;padding:20px}
+.mini-overlay.show{display:flex}
+.mini-panel{background:#fff;border-radius:10px;width:460px;max-width:94vw;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(15,23,42,.22);border:1px solid var(--line)}
+.mini-header{padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600}
+.mini-body{padding:16px;overflow-y:auto;font-size:13px;line-height:1.7;color:var(--ink)}
+.mini-body p{margin:0 0 8px}
+.mini-body input,.mini-body textarea{width:100%;margin-top:4px}
+.mini-actions{padding:10px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.mini-actions .btn{font-size:12px;padding:5px 12px}
+.undo-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 14px;border-radius:8px;box-shadow:0 10px 30px rgba(15,23,42,.3);z-index:300;display:flex;gap:12px;align-items:center;font-size:12px;max-width:90vw}
+.undo-toast .btn{font-size:11px;padding:3px 10px}
+
+@media(max-width:1200px){.picker{width:360px}}
+/* 顶栏较窄时逐级收起次要信息，保证 logo、加载模板与右侧按钮组不被挤掉 */
+@media(max-width:1180px){.tpl-meta{display:none}}
+@media(max-width:1120px){.tpl-meta{display:none}#tplText,#refDot{display:none}}
+@media(max-width:1000px){.autosave-time{display:none}.logo>span:last-child{display:none}}
+@media(max-width:900px){.top-actions{gap:4px}.top-actions .btn{padding-left:7px;padding-right:7px}}
+@media(max-width:900px){.layout{flex-direction:column;overflow:auto}.picker{width:100%;border-right:none;border-bottom:1px solid var(--line);max-height:52vh}.main{min-height:48vh}}
+@media print{
+  .topbar,.picker,.toolbar,.drawer-head,.drawer-foot,#drawerMask,#drawer,#confirmMask,#toast,.no-print,#refBanner,.archive-overlay,.mini-overlay,#undoToastHost{display:none!important}
+  #workspace{display:block!important;height:auto!important}
+  .layout,.main,.table-wrap{display:block!important;overflow:visible!important;height:auto!important}
+  table.grid{font-size:8px;width:100%}
+  table.grid th,table.grid td{white-space:normal;word-break:break-all;padding:3px;border:1px solid #888;position:static!important}
+  table.grid th .sarrow{display:none}
+  .mod-star{display:none}
+  @page{size:A3 landscape;margin:8mm}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo"><span class="mark">管</span><span>管道等级表</span></div>
+  <div class="tpl-group">
+    <button class="btn sm" id="btnLoadTpl" title="加载原版《管道材料等级表》选型库模板（.xlsx）">📋 加载模板</button>
+    <span class="ref-dot" id="refDot"></span>
+    <span id="tplText">未加载模板</span>
+    <span class="tpl-meta" id="tplTime"></span>
+    <div class="menu-wrap">
+      <button class="btn sm ghost" id="tplMenuBtn">▾</button>
+      <div class="menu-panel" id="tplMenu">
+        <div class="menu-item" id="miReloadTpl">📥 选择文件（模板 / 导出的结果表 / CSV）</div>
+        <div class="menu-item" id="miUseCache">🗄 从本机缓存载入</div>
+        <div class="menu-item" id="miClearCache">🧹 清除模板缓存</div>
+        <div class="menu-sep"></div>
+        <div class="menu-item" id="miHelp">❓ 使用说明</div>
+      </div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div class="top-actions">
+    <span class="autosave-time" id="autosaveTime"></span>
+    <button class="btn sm" id="btnUndo" title="撤销 Ctrl+Z">↶</button>
+    <button class="btn sm" id="btnRedo" title="重做 Ctrl+Y">↷</button>
+    <button class="btn sm" id="btnArchive" title="项目存档管理（搜索 / 分组 / 批量 / 撤回 / 导入导出）">📁 存档</button>
+    <button class="btn sm" id="btnCloud" title="GitHub 云存档（同步登记表与本机存档）">☁ 云存档</button>
+    <div class="menu-wrap" id="dataMenuWrap">
+      <button class="btn sm" id="dataBakBtn" title="整机数据备份 / 恢复（当前登记表 + 本机存档）">🗄 数据 ▾</button>
+      <div class="menu-panel" id="dataBakPanel" style="left:auto;right:0">
+        <div class="menu-item" id="miExportFull">📤 导出整机备份 JSON</div>
+        <div class="menu-item" id="miImportFull">📥 导入整机备份 JSON</div>
+      </div>
+    </div>
+    <input type="file" id="fullBakFile" accept=".json" class="file-off">
+    <button class="btn sm" id="btnImport" title="导入：原版选型库模板、本页导出的结果表（.xlsx / .xlsm）或登记行 CSV（.csv），自动识别类型">📥 导入</button>
+    <button class="btn sm" id="btnCsv" title="导出当前管道等级表为 CSV（带列字母表头）">📤 导出 CSV</button>
+    <button class="btn primary sm" id="btnXlsx">📤 导出 Excel</button>
+  </div>
+</div>
+
+<div id="refBanner">
+  <div class="bi">📋</div>
+  <div>
+    <h3>请加载管道材料等级表模板</h3>
+    <p>点击顶部「📋 加载模板」导入原版《管道材料等级表》选型库；本页导出的结果表（项目号_项目名称_管道等级表_R版本_日期.xlsx）或登记行 CSV 用顶部「📥 导入」导回来，自动识别文件类型，恢复登记行、项目信息与手改 *；也可以把 .xlsx / .csv 文件直接拖进页面任意位置。加载后在左侧按物料（C/D 列）筛选候选，收窄到唯一后添加到项目，有不对的在右侧手动修改；导出保留首页说明、处理过的等级索引表、等级分类指南、用到的等级分表。</p>
+  </div>
+  <div id="parseInline"><span id="parseInlineText">解析中…</span><div class="bar"><i id="parseInlineBar"></i></div></div>
+  <button class="btn primary sm" id="btnBannerPick" style="margin-left:auto">选择文件</button>
+</div>
+<input type="file" id="fileInput" accept=".xlsx,.xlsm,.csv,text/csv" class="file-off">
+
+<div id="workspace">
+  <div class="layout">
+    <aside class="picker">
+      <div class="pk-head">
+        <div class="pk-title">① 选型筛选</div>
+        <div class="pk-steps">选物料(C/D，可多选对比) → 点差异点收窄 → 唯一一条后「添加」到项目 → 不对的可在右侧手改</div>
+      </div>
+      <div class="pk-body">
+        <div class="pk-field">
+          <label>物料（C/D 列）<span style="color:var(--brand);font-weight:400">可多选对比</span></label>
+          <div class="mat-wrap">
+            <input type="text" id="matSearch" placeholder="搜索并勾选物料（可多选），如 真空 / 冷却水 / CMC 胶粉" autocomplete="off">
+            <div class="mat-list hidden" id="matList"></div>
+          </div>
+        </div>
+        <div class="pk-row">
+          <div class="pk-field"><label>管道等级 (B)</label><select id="fGrade"><option value="">全部等级</option></select></div>
+          <div class="pk-field"><label>材质 / 参数关键词</label><input type="text" id="fKw" placeholder="如 304、碳钢、PN16" autocomplete="off"></div>
+        </div>
+        <div class="cond-chips" id="condChips"></div>
+        <div class="cand-head">
+          <span>候选 <b id="candCount">0</b> 条</span>
+          <span id="candHint" class="cand-hint"></span>
+          <button class="btn sm ghost" id="btnClearSel">清空条件</button>
+        </div>
+        <div class="facets" id="facets"></div>
+        <div class="cand-list" id="candList"></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="toolbar">
+        <span class="t-title">② 管道等级表</span>
+        <input type="text" class="search" id="tblSearch" placeholder="搜索表格任意列">
+        <button class="btn sm" id="btnCopySel">复制选中</button>
+        <button class="btn sm danger" id="btnDelSel" title="清空管道等级表全部登记行（需二次确认，清空前自动留快照，可撤回）">🗑 清空</button>
+        <span class="pm-box" title="项目信息：导出时写进文件名（项目号_项目名称_管道等级表_R版本_8位日期）与文件属性；导入时从文件名自动识别">
+          <input type="text" id="pmNo" placeholder="项目号" maxlength="30" autocomplete="off">
+          <input type="text" id="pmName" placeholder="项目名称" maxlength="60" autocomplete="off">
+          <span class="pm-ver">R<input type="text" id="pmVer" placeholder="1" maxlength="6" autocomplete="off"></span>
+        </span>
+        <div class="stat">
+          <span>登记 <b id="statTotal">0</b> 行</span>
+          <span>已手改 <b id="statChanged">0</b></span>
+          <span>涉及等级 <b id="statGrade">0</b> 个</span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="grid">
+          <thead><tr id="tblHead"></tr></thead>
+          <tbody id="tblBody"></tbody>
+        </table>
+        <div class="empty" id="emptyMsg"><div class="big">▤</div><div>管道等级表还是空的<br>在左侧选择物料并收窄候选，点「添加」把那一行加入项目</div></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Editor drawer -->
+<div id="drawerMask"></div>
+<div id="drawer">
+  <div class="drawer-head">
+    <h3 id="drawerTitle">修改登记行</h3>
+    <span class="badge warn hidden" id="drawerChg">已手改</span>
+    <div class="spacer"></div>
+    <button class="btn sm" id="btnDrawerClose">关闭</button>
+  </div>
+  <div class="drawer-body">
+    <div class="seq-line">序号 (A) 自动编号：<b id="edSeq">—</b></div>
+    <div class="section">
+      <div class="section-head"><b>A–J 序号、管道等级与物料信息</b><span class="hint">手动修改直接写入本条登记行（C–J 为强绑定字段）</span></div>
+      <div class="section-body"><div class="form-grid three" id="edBasic"></div></div>
+    </div>
+    <div class="section">
+      <div class="section-head"><b>K–AI 等级参数</b><span class="hint">修改管道等级 (B) 时自动按原表带出该等级的 K–AI；仅改本条登记行</span></div>
+      <div class="section-body"><div class="form-grid" id="edParams"></div></div>
+    </div>
+  </div>
+  <div class="drawer-foot">
+    <span class="chg-line" id="edChg"></span>
+    <button class="btn sm" id="btnRestoreSrc">恢复库中原值</button>
+    <button class="btn primary" id="btnSaveEdit">保存</button>
+    <button class="btn" id="btnCancelEdit">取消</button>
+  </div>
+</div>
+
+<!-- Archive panel（照搬 EquipmentList：搜索 / 排序 / 分组 / 批量 / 分页 / 撤回 / 导入导出） -->
+<div class="archive-overlay" id="modalMask2">
+  <div class="archive-panel">
+    <div class="archive-header">
+      <h3>📁 项目存档</h3>
+      <div style="display:flex;gap:6px">
+        <button class="btn sm" id="btnArchiveCloud" title="GitHub 云存档（同步登记表与本机存档）">☁ 云同步</button>
+        <button class="btn sm" id="btnArchClose">关闭</button>
+      </div>
+    </div>
+    <div class="archive-toolbar">
+      <input type="text" id="archSearch" placeholder="搜索名称 / 备注 / 管道等级" autocomplete="off" spellcheck="false">
+      <select id="archiveView" title="显示方式">
+        <option value="group">📁 按管道等级分组</option>
+        <option value="flat">☰ 平铺列表</option>
+      </select>
+      <select id="archiveSort" title="排序方式">
+        <option value="time-desc">时间：新 → 旧</option>
+        <option value="time-asc">时间：旧 → 新</option>
+        <option value="name-asc">名称：A → Z</option>
+        <option value="rows-desc">行数：多 → 少</option>
+      </select>
+      <button class="btn sm" id="archiveGroupToggle">全部收起</button>
+      <span class="archive-quota" id="archiveQuota"></span>
+    </div>
+    <div class="archive-bulkbar">
+      <label><input type="checkbox" id="archiveCheckAll"> 全选本页</label>
+      <button class="btn sm" id="archBtnExportSel">📤 导出选中</button>
+      <button class="btn sm" id="archBtnDelSel">🗑 删除选中</button>
+      <button class="btn sm" id="archBtnPurgeAuto">🧹 清理自动快照</button>
+      <button class="btn sm" id="archBtnExportAll">导出全部</button>
+      <button class="btn sm" id="archBtnImport">📥 导入</button>
+      <input type="file" id="archImportFile" accept=".json" class="file-off">
+    </div>
+    <div class="archive-body" id="archiveBody"></div>
+    <div class="archive-pager" id="archivePager"></div>
+    <div class="archive-save-form">
+      <div class="archive-save-row">
+        <input type="text" id="archName" placeholder="输入项目名称或存档名" maxlength="60" autocomplete="off">
+        <input type="text" id="archNote" placeholder="备注（可选）" maxlength="120" autocomplete="off">
+        <button class="btn primary" id="btnArchSave">保存</button>
+      </div>
+      <div class="archive-hint">点存档名称或项目文件夹上的「🏷 填入」，可把对应管道等级带进本输入框 · 按管道等级分文件夹（同一存档含多个等级会出现在多个文件夹，点击文件夹标题可折叠）· 回车保存 · Esc 关闭 · 保存时可选覆盖任意存档 · 加载前自动留快照，删除可撤回 · 勾选可批量导出/删除 · 「📥 导入」可导入存档 JSON / 整机备份</div>
+    </div>
+  </div>
+</div>
+
+<!-- 通用弹窗（选择 / 输入 / 覆盖选择） + 撤回提示条 -->
+<div class="mini-overlay" id="miniOverlay">
+  <div class="mini-panel" id="miniPanel">
+    <div class="mini-header" id="miniTitle"></div>
+    <div class="mini-body" id="miniBody"></div>
+    <div class="mini-actions" id="miniActions"></div>
+  </div>
+</div>
+<div id="undoToastHost"></div>
+
+<!-- Cloud backup panel (GitHub Contents API) -->
+<div id="cloudMask" style="position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:105;display:none;align-items:center;justify-content:center;padding:20px">
+  <div id="cloudModal" style="width:min(760px,100%);background:#fff;border-radius:10px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;max-height:90vh">
+    <div class="drawer-head"><b>☁ 云存档 · GitHub 同步</b><span class="spacer"></span><button class="btn sm" id="btnCloudClose">关闭</button></div>
+    <div class="drawer-body" style="padding:14px 16px">
+      <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px">把「项目信息 + 当前管道等级表 + 本机存档库」备份到你自己的 GitHub 仓库（一个 JSON 文件）。换电脑或多人协作时用「从 GitHub 拉取」恢复。与 EquipmentList 共用 <code>syabin/task-data</code> 时请用不同文件路径，互不干扰。</div>
+      <div style="display:grid;grid-template-columns:1fr 1.5fr .6fr;gap:10px">
+        <div><label>仓库（owner/repo）</label><input type="text" id="ghRepo" placeholder="syabin/task-data" autocomplete="off"></div>
+        <div><label>文件路径</label><input type="text" id="ghPath" placeholder="PipeRegistry/pipe-registry-data.json" autocomplete="off"></div>
+        <div><label>分支</label><input type="text" id="ghBranch" placeholder="main" autocomplete="off"></div>
+      </div>
+      <div style="margin-top:10px"><label>访问令牌 (PAT)</label><input type="password" id="ghToken" placeholder="ghp_… 或 fine-grained token（需该仓库 Contents 读写权限）" autocomplete="off"></div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;margin:10px 0 12px;font-size:12px;color:var(--muted)">
+        <label style="display:flex;align-items:center;gap:5px;margin:0;cursor:pointer"><input type="checkbox" id="ghRemember" style="width:auto"> 记住令牌（存本机浏览器）</label>
+        <label style="display:flex;align-items:center;gap:5px;margin:0;cursor:pointer"><input type="checkbox" id="ghIncludeArchives" checked style="width:auto"> 同步本机全部存档</label>
+        <label style="display:flex;align-items:center;gap:5px;margin:0;cursor:pointer" title="每次保存后约 3 秒自动静默上传，不弹窗"><input type="checkbox" id="ghAutoSync" style="width:auto"> 编辑后自动上传</label>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn sm" id="ghBtnTest">测试连接</button>
+        <button class="btn primary sm" id="ghBtnUpload">⬆ 上传到 GitHub</button>
+        <button class="btn sm" id="ghBtnDiff">🔍 对比云端差异</button>
+        <button class="btn sm danger" id="ghBtnForce">⚠ 强制覆盖上传</button>
+        <button class="btn sm" id="ghBtnPull">⬇ 从 GitHub 拉取</button>
+      </div>
+      <div id="ghStatus" style="margin-top:10px;padding:8px 10px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);font-size:12px;color:var(--muted);line-height:1.7">尚未同步。</div>
+      <div id="ghDiff" style="margin-top:10px"></div>
+      <div style="font-size:11px;color:var(--muted);line-height:1.7;margin-top:10px">令牌只保存在本机浏览器（默认不落盘，勾选「记住」才存），不会写进导出的备份/存档文件。<br>冲突保护：上传前比对上次同步的远端 <code>sha</code>，若云端已被其他设备改动则<b>拒绝覆盖</b>，请先「对比云端差异」再决定拉取或强制覆盖；拉取前会自动留一份本地快照，可随时回退。</div>
+    </div>
+  </div>
+</div>
+
+<div id="confirmMask"><div id="confirmBox"><h4 id="confirmTitle"></h4><p id="confirmMsg"></p><div class="foot"><button class="btn sm" id="confirmCancel">取消</button><button class="btn primary sm" id="confirmOk">确定</button></div></div></div>
+<div id="toast"></div>
+
+<datalist id="dlC"></datalist><datalist id="dlD"></datalist><datalist id="dlF"></datalist>
+<datalist id="dlG"></datalist><datalist id="dlH"></datalist><datalist id="dlI"></datalist><datalist id="dlJ"></datalist>
+
+<script>
+"use strict";
+/* ==================== 0. 通用 ==================== */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const norm=v=>v==null?"":String(v).replace(/\u3000/g," ").replace(/\s+/g," ").trim();
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const unesc=s=>String(s??"").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,"&");
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._tm);t._tm=setTimeout(()=>t.classList.remove("show"),2800);}
+function colIdx(ref){let n=0;for(const ch of String(ref).replace(/[^A-Za-z]/g,"").toUpperCase())n=n*26+ch.charCodeAt(0)-64;return n-1;}
+function colName(i){let s="";i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;}
+function uniq(a){return [...new Set(a.filter(Boolean))];}
+function short(s,n=40){s=norm(s);return s.length>n?s.slice(0,n)+"…":s;}
+function uid(){return "R"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+
+/* ==================== 1. XLSX 读取（纯前端） ==================== */
+function crc32(bytes){let c=0xffffffff;for(let i=0;i<bytes.length;i++){c^=bytes[i];for(let k=0;k<8;k++)c=(c>>>1)^(0xedb88320&-(c&1));}return (c^0xffffffff)>>>0;}
+async function inflateRaw(bytes){
+  if(!bytes.length)return new Uint8Array(0);
+  try{return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());}catch(e){}
+  let a=1,b=0;for(const v of bytes){a=(a+v)%65521;b=(b+a)%65521;}
+  const adler=((b<<16)|a)>>>0,w=new Uint8Array(bytes.length+6);
+  w[0]=0x78;w[1]=0x9c;w.set(bytes,2);
+  w[bytes.length+2]=(adler>>>24)&255;w[bytes.length+3]=(adler>>>16)&255;w[bytes.length+4]=(adler>>>8)&255;w[bytes.length+5]=adler&255;
+  return new Uint8Array(await new Response(new Blob([w]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+}
+/* wanted(name) 可选：只解压需要的部件（导入导出结果表时跳过图片、绘图与其他分表） */
+async function unzip(arrayBuffer,wanted){
+  const dv=new DataView(arrayBuffer),u8=new Uint8Array(arrayBuffer);
+  let eocd=-1;
+  for(let p=u8.length-22;p>=Math.max(0,u8.length-65557);p--){if(dv.getUint32(p,true)===0x06054b50){eocd=p;break;}}
+  if(eocd<0)throw new Error("不是有效的 xlsx 文件");
+  const count=dv.getUint16(eocd+10,true);let off=dv.getUint32(eocd+16,true);
+  const dec=new TextDecoder("utf-8"),files={};
+  for(let i=0;i<count;i++){
+    if(dv.getUint32(off,true)!==0x02014b50)break;
+    const method=dv.getUint16(off+10,true),csize=dv.getUint32(off+20,true);
+    const nlen=dv.getUint16(off+28,true),elen=dv.getUint16(off+30,true),clen=dv.getUint16(off+32,true);
+    const loff=dv.getUint32(off+42,true);
+    const name=dec.decode(u8.subarray(off+46,off+46+nlen));
+    off+=46+nlen+elen+clen;
+    if(wanted&&!wanted(name))continue;
+    const lname=dv.getUint16(loff+26,true),lextra=dv.getUint16(loff+28,true);
+    const data=u8.subarray(loff+30+lname+lextra,loff+30+lname+lextra+csize);
+    files[name]=method===0?data:await inflateRaw(data);
+  }
+  return files;
+}
+function xmlDoc(bytes){return new DOMParser().parseFromString(new TextDecoder("utf-8").decode(bytes),"application/xml");}
+function byTag(node,name){return Array.from(node.getElementsByTagNameNS("*",name));}
+function childText(node,name){const el=byTag(node,name)[0];return el?el.textContent:"";}
+function parseSharedStrings(bytes){
+  if(!bytes)return [];
+  const doc=xmlDoc(bytes);
+  return byTag(doc,"si").map(si=>{
+    let out="";
+    for(const t of byTag(si,"t")){let skip=false,p=t.parentNode;while(p&&p!==si){if(p.localName==="rPh"){skip=true;break;}p=p.parentNode;}if(!skip)out+=t.textContent||"";}
+    return out;
+  });
+}
+function workbookDefs(files){
+  const wb=xmlDoc(files["xl/workbook.xml"]),relDoc=xmlDoc(files["xl/_rels/workbook.xml.rels"]);
+  const rels={};for(const r of byTag(relDoc,"Relationship"))rels[r.getAttribute("Id")]=r.getAttribute("Target");
+  return byTag(wb,"sheet").map(s=>{
+    const rid=s.getAttribute("r:id")||s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");
+    let target=rels[rid]||"";target=target.replace(/^\/+/,"");if(!target.startsWith("xl/"))target="xl/"+target;
+    return {name:s.getAttribute("name"),sheetId:s.getAttribute("sheetId"),rId:rid,path:target};
+  });
+}
+function sheetFromBytes(def,bytes,shared){
+  const xmlStr=new TextDecoder("utf-8").decode(bytes),doc=new DOMParser().parseFromString(xmlStr,"application/xml");
+  const cells={},merges=[];let maxR=0,maxC=0;
+  for(const c of byTag(doc,"c")){
+    const m=(c.getAttribute("r")||"").match(/^([A-Z]+)(\d+)$/);if(!m)continue;
+    const r=parseInt(m[2],10)-1,col=colIdx(m[1]),type=c.getAttribute("t")||"";
+    let val="";
+    if(type==="s"){const v=childText(c,"v");if(v!=="")val=shared[parseInt(v,10)]??"";}
+    else if(type==="inlineStr")val=byTag(c,"t").map(t=>t.textContent||"").join("");
+    else val=childText(c,"v");
+    if(val!==""){cells[r+","+col]=val;if(r>maxR)maxR=r;if(col>maxC)maxC=col;}
+  }
+  for(const mc of byTag(doc,"mergeCell")){
+    const ref=mc.getAttribute("ref")||"";const [a,b]=ref.split(":");if(!a||!b)continue;
+    const A=a.match(/^([A-Z]+)(\d+)$/),B=b.match(/^([A-Z]+)(\d+)$/);if(!A||!B)continue;
+    const r1=parseInt(A[2],10)-1,c1=colIdx(A[1]),r2=parseInt(B[2],10)-1,c2=colIdx(B[1]);
+    merges.push([r1,c1,r2,c2]);if(r2>maxR)maxR=r2;if(c2>maxC)maxC=c2;
+  }
+  const raw=Array.from({length:maxR+1},()=>Array(maxC+1).fill(""));
+  for(const k in cells){const [r,c]=k.split(",").map(Number);raw[r][c]=cells[k];}
+  const grid=raw.map(r=>r.slice());
+  for(const [r1,c1,r2,c2] of merges){const v=raw[r1]?.[c1]??"";if(!v)continue;for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++)if(grid[r])grid[r][c]=v;}
+  return {name:def.name,path:def.path,raw,grid,merges,xmlStr};
+}
+async function parseXlsx(arrayBuffer,onProgress){
+  const files=await unzip(arrayBuffer);
+  const shared=parseSharedStrings(files["xl/sharedStrings.xml"]);
+  const defs=workbookDefs(files);
+  const sheets={};
+  for(let si=0;si<defs.length;si++){
+    const def=defs[si],bytes=files[def.path];
+    if(!bytes)continue;
+    if(onProgress)onProgress((si+1)/defs.length*85,`解析工作表 ${si+1}/${defs.length}：${def.name}`);
+    sheets[def.name]=sheetFromBytes(def,bytes,shared);
+  }
+  if(onProgress)onProgress(90,"识别等级索引表…");
+  return {sheets,files,defs};
+}
+/* 轻量解析（用于导入本页导出的结果表）：只解压 core.xml / workbook / 共享字符串 / 《等级索引表》，
+   跳过图片、绘图与其他等级分表，几百行导出文件也能秒出确认窗口 */
+function isIndexSheet(sheet){
+  for(let r=0;r<Math.min(12,sheet.raw.length);r++){
+    const row=sheet.raw[r].map(norm);
+    if(row.some(v=>/管道等级|CLMSS/.test(v))&&row.some(v=>/介质代码|CODE/.test(v)))return true;
+  }
+  return false;
+}
+async function parseXlsxIndexOnly(arrayBuffer){
+  const base=await unzip(arrayBuffer,n=>n==="xl/workbook.xml"||n==="xl/_rels/workbook.xml.rels"||n==="xl/sharedStrings.xml"||n==="docProps/core.xml");
+  const shared=parseSharedStrings(base["xl/sharedStrings.xml"]);
+  const defs=workbookDefs(base);
+  /* 名字像索引表的优先尝试；被改过名的文件再按顺序逐张校验表头 */
+  const ordered=defs.map(d=>({d,rank:/索引/.test(d.name)?0:1})).sort((a,b)=>a.rank-b.rank);
+  for(const {d} of ordered){
+    const part=await unzip(arrayBuffer,n=>n===d.path);
+    const bytes=part[d.path];if(!bytes)continue;
+    const sheet=sheetFromBytes(d,bytes,shared);
+    if(!isIndexSheet(sheet))continue;
+    const parsed={sheets:{[d.name]:sheet},files:base,defs};
+    return {parsed,lib:buildLibrary(parsed),files:base};
+  }
+  throw new Error("未识别到《等级索引表》/《管道索引表》（需包含“管道等级”和“介质代码/CODE”表头）");
+}
+
+/* ==================== 2. 构建选型库 ==================== */
+const CJ_COLS=["C","D","E","F","G","H","I","J"];
+const isGradeCode=g=>/^[A-Za-z]\d+[A-Za-z]$/.test(g||"");
+function buildLibrary(parsed){
+  const all=Object.values(parsed.sheets);
+  let indexSheet=null,hRow=-1;
+  for(const s of all){
+    for(let r=0;r<Math.min(12,s.raw.length);r++){
+      const row=s.raw[r].map(norm);
+      if(row.some(v=>/管道等级|CLMSS/.test(v))&&row.some(v=>/介质代码|CODE/.test(v))){indexSheet=s;hRow=r;break;}
+    }
+    if(indexSheet)break;
+  }
+  if(!indexSheet)throw new Error("未识别到《等级索引表》/《管道索引表》（需包含“管道等级”和“介质代码/CODE”表头）");
+  const nextRow=indexSheet.raw[hRow+1]||[];
+  const skip=nextRow.some(v=>/CODE|FLUID|CLMSS/.test(norm(v)))?2:1;
+  const start=hRow+skip;
+  const maxCol=Math.max(indexSheet.raw[hRow]?.length||0,indexSheet.raw[hRow+1]?.length||0,35);
+  const colMeta=[];
+  for(let c=0;c<maxCol;c++){
+    const cn=norm(indexSheet.raw[hRow]?.[c]),en=norm(indexSheet.raw[hRow+1]?.[c]);
+    if(!cn&&!en)continue;
+    colMeta.push({col:colName(c),idx:c,cn:cn||en,en});
+  }
+  const lastColIdx=Math.max(...colMeta.map(m=>m.idx),34);
+  const indexRows=[];
+  for(let r=start;r<indexSheet.grid.length;r++){
+    const g=indexSheet.grid[r],vals={};let any=false;
+    for(let c=0;c<=lastColIdx;c++){const v=norm(g[c]??"");if(v){vals[colName(c)]=v;any=true;}}
+    if(!any)continue;
+    const grade=vals.B||"";
+    if(grade==="管道等级"||grade==="CLMSS")continue;
+    if(!grade&&!vals.C&&!vals.D)continue;
+    indexRows.push({row:r+1,vals});
+  }
+  /* 等级明细表：按工作表名认等级（排除副本），不依赖索引表里是否出现该等级 */
+  const detailMap={};
+  for(const s of all){
+    if(/副本/.test(s.name))continue;
+    const m=s.name.match(/^([A-Za-z]\d+[A-Za-z])$/);
+    if(m&&!detailMap[m[1]])detailMap[m[1]]={sheet:s.name,grade:m[1]};
+  }
+  const gradeSet=new Set(Object.keys(detailMap));
+  for(const row of indexRows){if(isGradeCode(row.vals.B))gradeSet.add(row.vals.B);}
+  let guideSheet="",homeSheet="";
+  for(const s of all){
+    if(/首页说明/.test(s.name))homeSheet=s.name;
+    if(/等级分类指南/.test(s.name))guideSheet=s.name;
+    else if(!guideSheet){
+      for(let r=0;r<Math.min(5,s.raw.length);r++){const row=s.raw[r].map(norm);if(row.some(v=>v==="特征")||(row.some(v=>/系统/.test(v))&&row.some(v=>/直管/.test(v)))){guideSheet=s.name;break;}}
+    }
+  }
+  const notes=[];
+  for(let r=0;r<Math.min(start,indexSheet.raw.length);r++)for(const v of indexSheet.raw[r]||[]){const t=norm(v);if(t.length>8)notes.push(t);}
+  const home=parsed.sheets[homeSheet];
+  if(home)for(const row of home.raw)for(const v of row){const t=norm(v);if(t.length>10)notes.push(t);}
+  const matSet=new Set();
+  for(const row of indexRows){for(const k of ["C","D"]){const v=row.vals[k];if(v)matSet.add(v);}}
+  return {indexSheet:indexSheet.name,indexSheetPath:indexSheet.path,guideSheet,homeSheet,
+    colMeta,indexRows,detailMap,gradeCodes:[...gradeSet].sort(),notes:uniq(notes),dataStartRow1:start+1,
+    stats:{rows:indexRows.length,grades:gradeSet.size,materials:matSet.size,details:Object.keys(detailMap).length}};
+}
+
+/* ==================== 3. 状态与持久化 ==================== */
+let LIB=null,RAW=null,MAT_OPTS=[];
+let records=[];
+let selectedId=null,editing=null,isNewEdit=false;
+let sortState={col:"",dir:0};/* dir: 1 升序, -1 降序 */
+let tplFileName="",tplFromCache=false;
+let undoStack=[],redoStack=[];
+let projMeta={no:"",name:"",ver:""};/* 项目号 / 项目名称 / 版本号：导出写入文件名与文件属性，导入时从文件名识别 */
+const sel={materials:[],grade:"",kw:"",facets:[]};
+const DOC_TITLE="管道等级表";
+const LS_REC="pipe_registry_records_v3";
+const LS_META="pipe_registry_projectMeta_v1";
+const LS_AUTOSAVE="pipe_registry_autosave_v3",LS_AUTOSAVE_TIME="pipe_registry_autosaveTime_v3";
+const LS_LIB="pipe_registry_lib_gzip_v3",LS_LIB_META="pipe_registry_tpl_meta_v3";
+const IDB_NAME="piperegistry_db_v3",IDB_STORE="kv",TPL_KEY="template",ARCHIVE_KEY="archives";
+const AUTOSAVE_INTERVAL=15000,ARCHIVE_AUTO_KEEP=5,HISTORY_MAX=50;
+
+/* ===== 项目信息（项目号 / 项目名称 / 版本号） ===== */
+function loadProjMeta(){
+  try{const m=JSON.parse(localStorage.getItem(LS_META)||"{}");projMeta={no:String(m.no||"").trim(),name:String(m.name||"").trim(),ver:String(m.ver||"").trim()||"1"};}
+  catch(e){projMeta={no:"",name:"",ver:"1"};}
+  syncProjMetaInputs();
+}
+function syncProjMetaInputs(){
+  const set=(id,v)=>{const el=$("#"+id);if(el&&el.value!==v)el.value=v;};
+  set("pmNo",projMeta.no);set("pmName",projMeta.name);set("pmVer",projMeta.ver);
+}
+function saveProjMeta(){
+  try{localStorage.setItem(LS_META,JSON.stringify(projMeta));}catch(e){}
+  try{scheduleGhAutoSync();}catch(e){}
+}
+function applyProjMeta(m){
+  projMeta={no:String(m&&m.no||"").trim(),name:String(m&&m.name||"").trim(),ver:String(m&&m.ver||"").trim()||"1"};
+  syncProjMetaInputs();saveProjMeta();
+}
+function readProjMetaInputs(){
+  const g=id=>{const el=$("#"+id);return el?String(el.value||"").trim():"";};
+  projMeta={no:g("pmNo"),name:g("pmName"),ver:g("pmVer").replace(/^[Rr]\s*/,"")};
+  saveProjMeta();
+}
+function safeFilePart(s){return String(s||"").trim().replace(/[\\/:*?"<>|\r\n\t]/g,"_").replace(/\s+/g," ").replace(/^[.\s]+|[.\s]+$/g,"").slice(0,60)||"";}
+/* 导出文件名：项目号_项目名称_管道等级表_R版本_8位数字日期 */
+function exportBaseName(){
+  const no=safeFilePart(projMeta.no)||"未填项目号";
+  const name=safeFilePart(projMeta.name)||"未填项目名称";
+  const ver=(safeFilePart(projMeta.ver)||"1").replace(/^[Rr]/,"")||"1";
+  const d=new Date(),p=n=>String(n).padStart(2,"0");
+  return `${no}_${name}_${DOC_TITLE}_R${ver}_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}`;
+}
+/* 从文件名识别：项目号_项目名称_管道等级表_R版本_8位数字日期（兼容旧名“管道登记表”） */
+function parseMetaFromFileName(fileName){
+  const base=String(fileName||"").replace(/\.[^.\\/]+$/,"");
+  const m=base.match(/^(.+?)_(.+?)_(?:管道等级表|管道登记表)_[Rr]([^_]+)_(\d{8})$/);
+  if(!m)return null;
+  return {no:m[1].trim(),name:m[2].trim(),ver:m[3].trim()};
+}
+/* 从导出工作簿的 docProps/core.xml 读取项目信息（文件名被改过时的兜底） */
+function readMetaFromWorkbook(files){
+  try{
+    const bytes=files&&files["docProps/core.xml"];if(!bytes)return null;
+    const xml=new TextDecoder("utf-8").decode(bytes);
+    const dm=xml.match(/<dc:description[^>]*>([\s\S]*?)<\/dc:description>/);
+    if(dm){const t=unesc(dm[1]),i=t.indexOf("PipeGradeMeta:");if(i>=0){const j=JSON.parse(t.slice(i+"PipeGradeMeta:".length));if(j&&typeof j==="object")return {no:String(j.no||""),name:String(j.name||""),ver:String(j.ver||""),mods:Array.isArray(j.mods)?j.mods:null};}}
+  }catch(e){}
+  return null;
+}
+/* 把导出的《等级索引表》数据行还原为登记行。
+   mods：导出时内嵌的逐行「被手改列 → 库中原值」，据此恢复红色 *；
+   旧版导出文件没有 mods（或 Excel 里手工新增的行）时，拿当前选型库按内容反查原行。 */
+function recordsFromExportedExcel(lib,mods,refLib){
+  const rows=lib.indexRows.map((r,i)=>{
+    const vals={};
+    for(const m of lib.colMeta){const v=r.vals[m.col];if(v!=null&&norm(v)!=="")vals[m.col]=v;}
+    vals.A=String(i+1);
+    const md=Array.isArray(mods)?mods[i]:null;
+    let src;
+    if(md&&typeof md==="object"){
+      src={...vals};
+      for(const k in md){const ov=md[k];if(ov==null||ov==="")delete src[k];else src[k]=String(ov);}
+    }else{
+      const base=findLibSourceRow(vals,refLib||lib);
+      src=base?{...base}:{...vals};
+    }
+    return {id:uid(),vals,src};
+  });
+  return rows;
+}
+/* 汇总已手改的格子数（用于导入提示） */
+function countModifiedCells(rows){
+  let cells=0,lines=0;
+  for(const r of rows){const n=changedCount(r);if(n){lines++;cells+=n;}}
+  return {cells,lines};
+}
+
+function snapshotRecords(){return JSON.stringify(records);}
+/* 复用 saveRecords 已生成的 JSON 串：云指纹 / 自动同步不必反复 stringify 登记行 */
+let _ghRecStrCache="",_ghRecHashCache="";
+function saveRecords(){
+  const rs=snapshotRecords();_ghRecStrCache=rs;_ghRecHashCache="";
+  try{localStorage.setItem(LS_REC,rs);}catch(e){}
+  const el=$("#autosaveTime");if(el)el.textContent="已暂存 "+new Date().toLocaleTimeString("zh-CN");
+  try{scheduleGhAutoSync();updateArchSyncLine();}catch(e){}
+}
+function loadRecords(){try{records=JSON.parse(localStorage.getItem(LS_REC)||"[]");if(!Array.isArray(records))records=[];}catch(e){records=[];}
+  records.forEach(r=>{if(!r.src&&r.vals)r.src={...r.vals};});}
+/* metaSnap：可选的项目信息快照 {no,name,ver}，随这一条历史一起记录，撤销时一并恢复（如“清空”） */
+function pushHistory(metaSnap){
+  undoStack.push(metaSnap?JSON.stringify({__rec:records,__meta:metaSnap}):snapshotRecords());
+  if(undoStack.length>HISTORY_MAX)undoStack.shift();redoStack=[];updateUndoBtns();
+}
+function updateUndoBtns(){$("#btnUndo").disabled=!undoStack.length;$("#btnRedo").disabled=!redoStack.length;$("#btnUndo").title=`撤销 Ctrl+Z — 剩余 ${undoStack.length} 步`;$("#btnRedo").title=`重做 Ctrl+Y — 剩余 ${redoStack.length} 步`;}
+function applyHistoryEntry(s){
+  const d=JSON.parse(s);
+  if(d&&!Array.isArray(d)&&Array.isArray(d.__rec)){records=d.__rec;if(d.__meta)applyProjMeta(d.__meta);return;}
+  records=d;
+}
+function undo(){if(!undoStack.length)return;redoStack.push(snapshotRecords());applyHistoryEntry(undoStack.pop());saveRecords();renderTable();updateUndoBtns();}
+function redo(){if(!redoStack.length)return;undoStack.push(snapshotRecords());records=JSON.parse(redoStack.pop());saveRecords();renderTable();updateUndoBtns();}
+
+/* IndexedDB */
+function idbOpen(){return new Promise((res,rej)=>{if(!window.indexedDB){rej(new Error("IndexedDB 不可用"));return;}const req=indexedDB.open(IDB_NAME,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(IDB_STORE))req.result.createObjectStore(IDB_STORE);};req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error);});}
+async function idbGet(key){const db=await idbOpen();return new Promise((res,rej)=>{const tx=db.transaction(IDB_STORE,"readonly"),r=tx.objectStore(IDB_STORE).get(key);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);tx.oncomplete=()=>db.close();});}
+async function idbSet(key,val){const db=await idbOpen();return new Promise((res,rej)=>{const tx=db.transaction(IDB_STORE,"readwrite");tx.objectStore(IDB_STORE).put(val,key);tx.oncomplete=()=>{db.close();res(true);};tx.onerror=()=>{db.close();rej(tx.error);};});}
+async function idbDel(key){const db=await idbOpen();return new Promise((res,rej)=>{const tx=db.transaction(IDB_STORE,"readwrite");tx.objectStore(IDB_STORE).delete(key);tx.oncomplete=()=>{db.close();res(true);};tx.onerror=()=>{db.close();rej(tx.error);};});}
+function bytesToB64(u8){let s="";const chunk=0x8000;for(let i=0;i<u8.length;i+=chunk)s+=String.fromCharCode(...u8.subarray(i,i+chunk));return btoa(s);}
+function b64ToBytes(b64){const s=atob(b64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}
+async function gzipBytesFromStr(s){return new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());}
+async function gunzip(bytes){try{return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());}catch(e){return inflateRaw(bytes.subarray(10,bytes.length-8));}}
+function getTplMeta(){try{return JSON.parse(localStorage.getItem(LS_LIB_META)||"null");}catch(e){return null;}}
+async function cacheLibrary(lib,rawBytes,fileName){
+  const json=JSON.stringify(lib),time=new Date().toISOString();
+  try{
+    const gz=await gzipBytesFromStr(json);
+    await idbSet(TPL_KEY,{libGz:new Blob([gz]),raw:new Blob([rawBytes]),fileName,time});
+    try{localStorage.setItem(LS_LIB,bytesToB64(gz));}catch(e){}
+    try{localStorage.setItem(LS_LIB_META,JSON.stringify({fileName,time}));}catch(e){}
+    return true;
+  }catch(e){console.warn("模板缓存失败",e);return false;}
+}
+async function loadCachedLibrary(){
+  try{
+    const rec=await idbGet(TPL_KEY);
+    if(rec){
+      const libJson=new TextDecoder().decode(await gunzip(new Uint8Array(await rec.libGz.arrayBuffer())));
+      const raw=new Uint8Array(await rec.raw.arrayBuffer());
+      return {lib:JSON.parse(libJson),raw,fileName:rec.fileName,time:rec.time};
+    }
+  }catch(e){console.warn("IndexedDB 模板读取失败",e);}
+  try{
+    const b64=localStorage.getItem(LS_LIB);if(!b64)return null;
+    const lib=JSON.parse(new TextDecoder().decode(await gunzip(b64ToBytes(b64))));
+    const meta=getTplMeta();
+    return {lib,raw:null,fileName:meta?.fileName||"缓存模板",time:meta?.time||""};
+  }catch(e){return null;}
+}
+async function clearTemplateCache(){try{await idbDel(TPL_KEY);}catch(e){}localStorage.removeItem(LS_LIB);localStorage.removeItem(LS_LIB_META);tplFileName="";tplFromCache=false;updateTplStatus();}
+
+/* 自动暂存 */
+function autoSave(){
+  try{localStorage.setItem(LS_AUTOSAVE,snapshotRecords());localStorage.setItem(LS_AUTOSAVE_TIME,new Date().toISOString());$("#autosaveTime").textContent="已暂存 "+new Date().toLocaleTimeString("zh-CN");maybeTimedAutoSnapshot();}
+  catch(e){$("#autosaveTime").textContent="暂存失败";}
+}
+function startAutoSave(){
+  /* 定时暂存放空闲时段执行，避免在用户点击/输入时抢占主线程（关闭页面前仍同步保存） */
+  setInterval(()=>{
+    if(window.requestIdleCallback)requestIdleCallback(()=>autoSave(),{timeout:1500});
+    else autoSave();
+  },AUTOSAVE_INTERVAL);
+  window.addEventListener("beforeunload",autoSave);
+}
+function showConfirm(title,msg,onOk,onCancel,okText="确定"){
+  $("#confirmTitle").textContent=title;$("#confirmMsg").textContent=msg;$("#confirmOk").textContent=okText||"确定";
+  $("#confirmCancel").style.display=onCancel?"":"none";
+  $("#confirmMask").style.display="flex";
+  $("#confirmOk").onclick=()=>{$("#confirmMask").style.display="none";if(typeof onOk==="function")onOk();};
+  $("#confirmCancel").onclick=()=>{$("#confirmMask").style.display="none";if(typeof onCancel==="function")onCancel();};
+}
+function checkAutoSave(){
+  const saved=localStorage.getItem(LS_AUTOSAVE),t=localStorage.getItem(LS_AUTOSAVE_TIME);if(!saved||!t)return;
+  let arr;try{arr=JSON.parse(saved);}catch(e){return;}
+  if(!Array.isArray(arr)||!arr.length)return;
+  if(snapshotRecords()===saved)return;
+  showConfirm("恢复暂存数据",`检测到上次暂存的 ${arr.length} 条登记行（${new Date(t).toLocaleString("zh-CN")}），是否恢复？`,()=>{
+    records=arr;saveRecords();renderTable();toast(`已恢复 ${arr.length} 条暂存记录`);
+  },()=>{},"确认恢复");
+}
+
+/* ==================== 3.4 存档系统（照搬 EquipmentList：搜索/排序/分组/批量/分页/撤回/导入导出/云同步） ==================== */
+const ARCHIVE_VERSION=2,ARCHIVE_EXPORT_VERSION=2;
+const ARCHIVE_PAGE_SIZE=20,ARCHIVE_GROUP_PAGE_SIZE=10;
+const ARCHIVE_VIEW_KEY="pipe_archiveView";
+let archivePage=1,archiveQuery="",archiveSort="time-desc",archiveView="group";
+let archiveCollapsed=new Set(),archiveSelected=new Set(),currentArchiveId="";
+let lastAutoSnapshotAt=0,lastAutoSnapshotSig="";
+let archivesCache=[],archivesWriteSeq=0,archivePersistTimer=null,archiveIdleHandle=null;
+/* 云指纹用的分段哈希缓存：登记行与存档各自只在内容变化时重算，避免每次保存/同步都对整库存档做序列化+哈希 */
+let _ghArchHashCache="";
+
+function genArchiveId(){return "arch_"+Date.now()+"_"+Math.random().toString(36).slice(2,8);}
+function bytesOf(str){try{return new TextEncoder().encode(str).length;}catch(e){return String(str).length*2;}}
+function formatBytes(n){return n<1024?n+" B":(n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(2)+" MB");}
+function safeName(s){const t=String(s==null?"":s).trim();return (t||"未命名存档").slice(0,60);}
+function escAttr(s){return esc(s).replace(/'/g,"&#39;");}
+function stampName(){const d=new Date(),p=n=>String(n).padStart(2,"0");return ""+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+"_"+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());}
+function safeFile(s){let out="";for(const ch of String(s||""))out+=/[a-zA-Z0-9_-]/.test(ch)||(ch>="一"&&ch<="鿿")?ch:"_";return out.slice(0,40)||"存档";}
+
+/* 结构校验 + 旧存档（v3）自动迁移；坏数据直接丢弃，不污染列表 */
+function normalizeArchive(a){
+  if(!a||typeof a!=="object"||!Array.isArray(a.rows))return null;
+  /* 已是当前版本且结构完整的对象直接复用（避免每次 setArchives 都重建全部存档的全部登记行） */
+  if(a.version===ARCHIVE_VERSION&&typeof a.id==="string"&&a.id&&a.name&&a.time&&a.timeStr&&a.kind&&a.source&&Number(a.size)>0&&
+     a.rows.every(r=>r&&typeof r==="object"&&r.vals&&typeof r.vals==="object"&&r.src&&typeof r.src==="object"))return a;
+  const now=new Date();
+  const time=(a.time&&!isNaN(new Date(a.time).getTime()))?a.time:now.toISOString();
+  const rawRows=a.rows.filter(r=>r&&typeof r==="object");
+  const rows=rawRows.map(r=>{
+    const vals=(r.vals&&typeof r.vals==="object")?r.vals:null;
+    if(!vals)return null;
+    return {id:r.id||uid(),vals,src:(r.src&&typeof r.src==="object")?r.src:{...vals}};
+  }).filter(Boolean);
+  if(rawRows.length&&!rows.length)return null;
+  const item={
+    id:a.id||genArchiveId(),name:safeName(a.name),note:String(a.note||"").slice(0,120),
+    time,timeStr:a.timeStr||new Date(time).toLocaleString("zh-CN"),
+    rows,
+    meta:(a.meta&&typeof a.meta==="object")?{no:String(a.meta.no||""),name:String(a.meta.name||""),ver:String(a.meta.ver||"")}:null,
+    kind:a.kind==="auto"?"auto":"manual",
+    source:["local","import","cloud"].indexOf(a.source)>=0?a.source:"local",
+    version:ARCHIVE_VERSION
+  };
+  item.size=Number(a.size)>0?Number(a.size):bytesOf(JSON.stringify(item));
+  return item;
+}
+
+/* ====== IndexedDB 存档存储（内存镜像同步读写 + 防抖落盘，同 EquipmentList） ====== */
+async function initArchiveStore(){
+  const seq=archivesWriteSeq;
+  let loaded=null;
+  try{loaded=await idbGet(ARCHIVE_KEY);}
+  catch(e){
+    console.warn("存档数据库读取失败，回退本地存储:",e);
+    try{loaded=JSON.parse(localStorage.getItem(ARCHIVE_KEY)||"null");}catch(err){loaded=null;}
+  }
+  if(archivesWriteSeq===seq){
+    archivesCache=Array.isArray(loaded)?loaded.map(normalizeArchive).filter(Boolean):[];
+    _ghArchHashCache="";
+    lastAutoSnapshotAt=Date.now();lastAutoSnapshotSig=archiveSignature();
+    renderArchiveList();updateArchiveQuota();
+  }
+}
+function cancelArchiveIdle(){if(archiveIdleHandle!=null){try{if(window.cancelIdleCallback)cancelIdleCallback(archiveIdleHandle);}catch(e){}archiveIdleHandle=null;}}
+function persistArchivesNow(){
+  if(archivePersistTimer){clearTimeout(archivePersistTimer);archivePersistTimer=null;}
+  cancelArchiveIdle();
+  if(!archivesCache)return;
+  idbSet(ARCHIVE_KEY,archivesCache).catch(err=>{
+    console.warn("存档写入失败:",err);
+    toast("存档写入失败，请检查浏览器存储权限");
+  });
+}
+function scheduleArchivePersist(){
+  if(archivePersistTimer)clearTimeout(archivePersistTimer);
+  cancelArchiveIdle();
+  /* 200ms 后再挑空闲时段落盘：避免写入 IndexedDB（结构化克隆大存档）时阻塞点击/输入 */
+  archivePersistTimer=setTimeout(()=>{
+    archivePersistTimer=null;
+    if(window.requestIdleCallback)archiveIdleHandle=requestIdleCallback(()=>{archiveIdleHandle=null;persistArchivesNow();},{timeout:1500});
+    else persistArchivesNow();
+  },220);
+}
+window.addEventListener("pagehide",persistArchivesNow);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)persistArchivesNow();});
+
+function getArchives(){return archivesCache||[];}
+function setArchives(arr){
+  try{
+    archivesCache=Array.isArray(arr)?arr.map(normalizeArchive).filter(Boolean):[];
+    _ghArchHashCache="";
+    archivesWriteSeq++;scheduleArchivePersist();updateArchiveQuota();
+    try{scheduleGhAutoSync();updateArchSyncLine();}catch(e){}
+    return true;
+  }catch(e){
+    toast("存档保存失败，原有存档未改动");
+    console.warn("存档写入失败:",e);
+    return false;
+  }
+}
+function updateArchiveQuota(){
+  const el=$("#archiveQuota");if(!el)return;
+  /* 按各存档已记录的 size 累加（无需每次把全部存档再 stringify 一遍） */
+  let size=0;for(const a of getArchives())size+=Number(a.size)>0?Number(a.size):0;
+  el.textContent="占用 "+formatBytes(size)+"（本地数据库，无大小限制）";
+  el.className="archive-quota";
+}
+function buildArchive(name,note,kind,source){
+  const now=new Date();
+  const rowsJson=JSON.stringify(records);
+  const item={
+    id:genArchiveId(),name:safeName(name),note:String(note||"").slice(0,120),
+    time:now.toISOString(),timeStr:now.toLocaleString("zh-CN"),
+    rows:JSON.parse(rowsJson),
+    meta:{no:projMeta.no,name:projMeta.name,ver:projMeta.ver},
+    kind:kind==="auto"?"auto":"manual",source:source||"local",version:ARCHIVE_VERSION
+  };
+  item.size=bytesOf(rowsJson)+bytesOf(JSON.stringify({...item,rows:null}));
+  return item;
+}
+/* 内容指纹：数据没变就不重复留自动快照；也可对任意行集计算，用于重复存档检测 */
+const SIG_COLS=Array.from({length:35},(_,i)=>colName(i)).slice(1);
+function rowsSignature(rs){
+  const raw=(rs?rs.length:0)+"|"+(rs||[]).map(r=>{
+    const v=(r&&r.vals)||{};
+    return SIG_COLS.map(c=>String(v[c]??"")).join("\u0001");
+  }).join("|");
+  let h=5381;
+  for(let i=0;i<raw.length;i++)h=((h<<5)+h+raw.charCodeAt(i))|0;
+  return h+":"+raw.length;
+}
+function archiveSignature(){return rowsSignature(records);}
+/* 生成不冲突的存档名：去掉已有 (n) 后缀后按 (2)(3)… 递增 */
+function nextArchiveName(base,all){
+  const clean=safeName(base).replace(/\s*\(\d+\)\s*$/,"");
+  const used=new Set((all||[]).map(a=>a.name));
+  if(!used.has(clean))return clean;
+  let i=2;
+  while(used.has(clean+" ("+i+")"))i++;
+  return clean+" ("+i+")";
+}
+function createAutoSnapshot(reason,force){
+  if(!records.length)return null;
+  const sig=archiveSignature();
+  if(!force&&sig===lastAutoSnapshotSig)return null;
+  const item=buildArchive("自动快照 · "+(reason||"定时"),"系统自动留存："+(reason||"定时")+"前的状态","auto","local");
+  const list=[item].concat(getArchives());
+  const keep=new Set(list.filter(a=>a.kind==="auto").slice(0,ARCHIVE_AUTO_KEEP).map(a=>a.id));
+  const next=list.filter(a=>a.kind!=="auto"||keep.has(a.id));
+  if(!setArchives(next))return null;
+  lastAutoSnapshotSig=sig;lastAutoSnapshotAt=Date.now();
+  return item;
+}
+function maybeTimedAutoSnapshot(){
+  if(Date.now()-lastAutoSnapshotAt<15*60*1000)return;
+  createAutoSnapshot("定时");
+}
+
+/* ====== 通用弹窗：单选 / 多按钮抉择 / 输入 / 撤回提示条 ====== */
+function closeMiniModal(){$("#miniOverlay").classList.remove("show");}
+function openMiniModal(title,bodyHtml,actions,width){
+  $("#miniPanel").style.width=width||"460px";
+  $("#miniTitle").textContent=title;
+  $("#miniBody").innerHTML=bodyHtml;
+  const box=$("#miniActions");box.innerHTML="";
+  (actions||[]).forEach(a=>{
+    const b=document.createElement("button");
+    b.className="btn "+(a.cls||"");
+    b.textContent=a.label;
+    b.onclick=()=>{closeMiniModal();if(a.onClick)a.onClick();};
+    box.appendChild(b);
+  });
+  $("#miniOverlay").classList.add("show");
+}
+function showChoiceModal(title,msg,options){openMiniModal(title,'<p style="white-space:pre-line">'+esc(msg)+"</p>",options);}
+function showPromptModal(title,fields,onOk){
+  let html="";
+  fields.forEach(f=>{html+="<p>"+esc(f.label)+'<input type="text" id="'+f.id+'" maxlength="'+(f.maxlength||120)+'" value="'+escAttr(f.value||"")+'"></p>';});
+  openMiniModal(title,html,[{label:"取消",cls:""},{label:"保存",cls:"primary"}]);
+  const box=$("#miniActions");
+  box.lastChild.onclick=()=>{
+    const vals={};fields.forEach(f=>{const el=$("#"+f.id);vals[f.id]=el?el.value:"";});
+    if(onOk(vals)!==false)closeMiniModal();
+  };
+  const first=$("#"+fields[0].id);
+  if(first){first.focus();first.select();}
+}
+function showUndoToast(msg,undoFn){
+  const host=$("#undoToastHost");
+  if(!host){toast(msg);return;}
+  host.innerHTML="";
+  const box=document.createElement("div");box.className="undo-toast";
+  const span=document.createElement("span");span.textContent=msg;
+  const btn=document.createElement("button");btn.className="btn sm";btn.textContent="↩ 撤回";
+  const close=document.createElement("button");close.className="btn sm";close.textContent="关闭";
+  const dismiss=()=>{clearTimeout(timer);host.innerHTML="";};
+  btn.onclick=()=>{dismiss();undoFn();};
+  close.onclick=dismiss;
+  box.appendChild(span);box.appendChild(btn);box.appendChild(close);
+  host.appendChild(box);
+  const timer=setTimeout(dismiss,8000);
+}
+
+/* ====== 面板开合 / 保存 / 覆盖 / 复制 / 编辑 ====== */
+function showArchivePanel(){
+  $("#modalMask2").classList.add("show");
+  clearArchiveForm();
+  archivePage=1;
+  renderArchiveList();
+  setTimeout(()=>{const el=$("#archName");if(el)el.focus();},30);
+}
+function closeArchivePanel(){$("#modalMask2").classList.remove("show");}
+function clearArchiveForm(){
+  const n=$("#archName"),t=$("#archNote");
+  if(n)n.value="";if(t)t.value="";
+}
+function saveArchive(){
+  const nameInput=$("#archName"),noteInput=$("#archNote");
+  const name=(nameInput.value||"").trim();
+  if(!name){toast("请输入存档名称");nameInput.focus();return;}
+  const note=(noteInput.value||"").trim();
+  const all=getArchives().filter(a=>a.kind!=="auto");
+  const same=all.find(a=>a.name===name);
+  /* 内容与现有存档完全一致（去重）：优先提示覆盖，避免产生一堆重复存档 */
+  const curSig=archiveSignature();
+  const dup=all.find(a=>rowsSignature(a.rows)===curSig);
+  const options=[];
+  if(dup){options.push({label:"覆盖「"+dup.name+"」",cls:"primary",onClick:()=>doSaveArchive(dup.name,note,dup.id)});}
+  if(same&&same.id!==(dup&&dup.id)){options.push({label:"覆盖同名「"+same.name+"」",cls:"",onClick:()=>doSaveArchive(name,note,same.id)});}
+  if(all.length){options.push({label:"选择要覆盖的存档…",cls:"",onClick:()=>showOverwritePicker(name,note)});}
+  const hasChoice=options.length>0;
+  options.push({label:"另存为新存档",cls:hasChoice?"":"primary",onClick:()=>doSaveArchive(nextArchiveName(name,all),note)});
+  options.push({label:"取消",cls:"",onClick:()=>{}});
+  let msg="";
+  if(dup)msg+="⚠ 当前数据与「"+dup.name+"」完全相同（"+dup.rows.length+" 行）。\n";
+  else if(same)msg+="已有名为「"+name+"」的存档（"+same.timeStr+"）。\n";
+  msg+=hasChoice?"请选择保存方式：":"确认保存当前数据：";
+  showChoiceModal(dup?"检测到重复存档":(same?"同名存档已存在":"保存存档"),msg,options);
+}
+/* 选择要覆盖的存档（列出全部手动存档，含名称 / 备注 / 时间 / 行数） */
+function showOverwritePicker(name,note){
+  const all=getArchives().filter(a=>a.kind!=="auto");
+  if(!all.length){toast("暂无可覆盖的存档");return;}
+  let html='<p style="font-size:12px;color:var(--muted);margin:0 0 10px">选择要用当前 '+records.length+' 行数据覆盖的存档：</p>';
+  html+='<div style="max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:6px">';
+  all.forEach(a=>{
+    html+='<button type="button" class="ov-option" data-id="'+escAttr(a.id)+'" style="display:block;width:100%;text-align:left;padding:9px 12px;border:none;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer">'
+      +'<div style="font-weight:600">'+esc(a.name)+'</div>'
+      +'<div style="font-size:11px;color:#94a3b8">'+esc(a.timeStr||"")+' · '+(a.rows?a.rows.length:0)+' 行'+(a.note?' · '+esc(a.note):"")+'</div>'
+      +'</button>';
+  });
+  html+="</div>";
+  openMiniModal("选择要覆盖的存档",html,[{label:"取消",cls:""}],"480px");
+  $$("#miniBody .ov-option").forEach(btn=>{
+    btn.addEventListener("mouseenter",()=>{btn.style.background="rgba(59,130,246,0.08)";});
+    btn.addEventListener("mouseleave",()=>{btn.style.background="transparent";});
+    btn.onclick=()=>{
+      const id=btn.dataset.id;
+      const target=getArchives().find(a=>a.id===id);
+      closeMiniModal();
+      if(!target){toast("该存档已不存在");return;}
+      showConfirm("确认覆盖存档","确定用当前 "+records.length+" 行数据覆盖「"+target.name+"」吗？覆盖前会自动留一份快照，可随时回退。",()=>{
+        createAutoSnapshot("覆盖存档「"+target.name+"」前",true);
+        doSaveArchive(name,note,target.id);
+      },null,"确认覆盖");
+    };
+  });
+}
+function doSaveArchive(name,note,overwriteId){
+  const archives=getArchives();
+  const item=buildArchive(name,note,"manual","local");
+  let next;
+  if(overwriteId){
+    const idx=archives.findIndex(a=>a.id===overwriteId);
+    if(idx<0){toast("原存档不存在，已改为新建");next=[item].concat(archives);}
+    else{
+      /* 覆盖时未填备注则沿用原备注，避免误清空 */
+      if(!note)item.note=archives[idx].note||"";
+      item.id=overwriteId;next=archives.slice();next[idx]=item;
+    }
+  }else next=[item].concat(archives);
+  if(!setArchives(next))return;
+  currentArchiveId=item.id;
+  clearArchiveForm();
+  renderArchiveList();
+  toast((overwriteId?"已覆盖更新存档: ":"已保存存档: ")+name);
+}
+function editArchiveMeta(id){
+  const arch=getArchives().find(a=>a.id===id);
+  if(!arch)return;
+  showPromptModal("编辑存档信息",[
+    {label:"名称",value:arch.name,id:"mArchName",maxlength:60},
+    {label:"备注",value:arch.note,id:"mArchNote",maxlength:120}
+  ],vals=>{
+    const name=(vals.mArchName||"").trim();
+    if(!name){toast("名称不能为空");return false;}
+    const list=getArchives().slice();
+    const t=list.find(a=>a.id===id);
+    if(!t)return true;
+    t.name=safeName(name);t.note=String(vals.mArchNote||"").slice(0,120);
+    t.size=bytesOf(JSON.stringify(t));
+    if(setArchives(list)){renderArchiveList();toast("存档信息已更新");}
+    return true;
+  });
+}
+function duplicateArchive(id){
+  const list=getArchives().slice();
+  const src=list.find(a=>a.id===id);
+  if(!src)return;
+  const copy=JSON.parse(JSON.stringify(src));
+  copy.id=genArchiveId();
+  copy.name=nextArchiveName(src.name.replace(/\s*\(\d+\)\s*$/,"")+" 副本",getArchives());
+  copy.kind="manual";copy.source="local";
+  const now=new Date();copy.time=now.toISOString();copy.timeStr=now.toLocaleString("zh-CN");
+  copy.size=bytesOf(JSON.stringify(copy));
+  list.unshift(copy);
+  if(!setArchives(list))return;
+  renderArchiveList();
+  toast("已复制为: "+copy.name);
+}
+
+/* ====== 加载 / 删除 / 撤回 ====== */
+function loadArchive(id){
+  const arch=getArchives().find(a=>a.id===id);
+  if(!arch){toast("存档不存在");return;}
+  const diff="当前 "+records.length+" 行 → 存档 "+arch.rows.length+" 行";
+  showConfirm("加载存档","确定加载「"+arch.name+"」吗？"+diff+"。加载前会自动留一份当前状态快照，可随时回退。",()=>{
+    const snap=createAutoSnapshot("加载「"+arch.name+"」前",true);
+    pushHistory();
+    records=JSON.parse(JSON.stringify(arch.rows));
+    records.forEach(r=>{r.vals=r.vals||{};if(!r.src)r.src={...r.vals};});
+    if(arch.meta)applyProjMeta(arch.meta);
+    selectedId=null;sortState={col:"",dir:0};$("#tblSearch").value="";
+    currentArchiveId=arch.id;
+    saveRecords();renderTable();renderArchiveList();closeArchivePanel();
+    toast("已加载存档: "+arch.name+(snap?"（已自动留底）":""));
+  },null,"确认加载");
+}
+function deleteArchive(id){
+  const arch=getArchives().find(a=>a.id===id);
+  if(!arch)return;
+  showConfirm("删除存档","确定删除「"+arch.name+"」吗？删除后 8 秒内可点提示条「撤回」恢复。",()=>{
+    const cur=getArchives().slice();
+    const i=cur.findIndex(a=>a.id===id);
+    if(i<0)return;
+    const removed=cur.splice(i,1)[0];
+    if(!setArchives(cur))return;
+    archiveSelected.delete(id);
+    if(currentArchiveId===id)currentArchiveId="";
+    renderArchiveList();
+    showUndoToast("已删除存档: "+removed.name,()=>{
+      const list=getArchives().slice();
+      if(list.some(a=>a.id===removed.id))return;
+      list.splice(Math.min(i,list.length),0,removed);
+      if(setArchives(list)){renderArchiveList();toast("已恢复存档: "+removed.name);}
+    });
+  },null,"确认删除");
+}
+function deleteSelectedArchives(){
+  const ids=Array.from(archiveSelected);
+  if(!ids.length){toast("请先勾选要删除的存档");return;}
+  showConfirm("批量删除","确定删除勾选的 "+ids.length+" 个存档吗？删除后 8 秒内可撤回。",()=>{
+    const cur=getArchives().slice();
+    const removed=cur.filter(a=>archiveSelected.has(a.id));
+    const keep=cur.filter(a=>!archiveSelected.has(a.id));
+    if(!setArchives(keep))return;
+    archiveSelected.clear();
+    if(removed.some(a=>a.id===currentArchiveId))currentArchiveId="";
+    renderArchiveList();
+    showUndoToast("已删除 "+removed.length+" 个存档",()=>{
+      const list=getArchives().slice();
+      removed.forEach(r=>{if(!list.some(x=>x.id===r.id))list.push(r);});
+      list.sort((a,b)=>new Date(b.time)-new Date(a.time));
+      if(setArchives(list)){renderArchiveList();toast("已恢复 "+removed.length+" 个存档");}
+    });
+  },null,"确认删除");
+}
+function purgeAutoArchives(){
+  const n=getArchives().filter(a=>a.kind==="auto").length;
+  if(!n){toast("没有自动快照");return;}
+  showConfirm("清理自动快照","确定删除全部 "+n+" 个自动快照吗？手动存档不受影响，删除后 8 秒内可撤回。",()=>{
+    const cur=getArchives().slice();
+    const removed=cur.filter(a=>a.kind==="auto");
+    if(!setArchives(cur.filter(a=>a.kind!=="auto")))return;
+    removed.forEach(a=>archiveSelected.delete(a.id));
+    renderArchiveList();
+    showUndoToast("已清理 "+removed.length+" 个自动快照",()=>{
+      const list=getArchives().slice();
+      removed.forEach(a=>{if(!list.some(x=>x.id===a.id))list.push(a);});
+      list.sort((a,b)=>new Date(b.time)-new Date(a.time));
+      if(setArchives(list)){renderArchiveList();toast("已恢复自动快照");}
+    });
+  },null,"确认清理");
+}
+
+/* ====== 导出 / 导入（存档 JSON、整机备份 JSON） ====== */
+function downloadJson(data,filename){downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),filename);}
+function exportFullData(){
+  const data={app:"PipeRegistry",version:4,exportTime:new Date().toISOString(),
+    meta:{no:projMeta.no,name:projMeta.name,ver:projMeta.ver},
+    records:JSON.parse(snapshotRecords()),
+    archives:JSON.parse(JSON.stringify(getArchives()))};
+  downloadJson(data,"管道等级表数据备份_"+stampName()+".json");
+  toast("已导出数据："+records.length+" 行 / "+getArchives().length+" 个存档");
+}
+function importFullFile(file){
+  file.text().then(text=>{
+    let obj;try{obj=JSON.parse(text);}catch(e){toast("导入失败：不是合法 JSON");return;}
+    if(!obj||!Array.isArray(obj.records)){toast("导入失败：缺少 records 数组（不是本工具导出的数据文件）");return;}
+    startFullImport(obj);
+  }).catch(e=>toast("导入失败："+((e&&e.message)||"文件读取错误")));
+}
+function startFullImport(obj){
+  if(obj.archives!=null&&!Array.isArray(obj.archives)){toast("导入失败：存档库结构异常");return;}
+  const validRows=obj.records.filter(r=>r&&r.vals&&typeof r.vals==="object");
+  if(!validRows.length&&obj.records.length){toast("导入失败：登记行结构异常");return;}
+  const nRow=validRows.length,nArc=Array.isArray(obj.archives)?obj.archives.map(normalizeArchive).filter(Boolean).length:0;
+  showChoiceModal("导入整机备份","文件含 "+nRow+" 行登记、"+nArc+" 个存档。\n覆盖：清空现有登记表后整体替换（导入前自动留一份存档快照）。\n追加：保留现有登记行，仅追加 id 不重复的行 / 存档。",[
+    {label:"覆盖导入",cls:"primary",onClick:()=>doImportFullData(obj,"overwrite")},
+    {label:"追加导入",cls:"",onClick:()=>doImportFullData(obj,"merge")},
+    {label:"取消",cls:"",onClick:()=>{}}
+  ]);
+}
+function normalizeImportedRecord(r,i){
+  const vals=JSON.parse(JSON.stringify(r.vals||{}));
+  if(!vals.A)vals.A=String(i+1);
+  return {id:r.id||uid(),vals,src:(r.src&&typeof r.src==="object")?JSON.parse(JSON.stringify(r.src)):{...vals}};
+}
+function doImportFullData(obj,mode){
+  const snap=createAutoSnapshot("导入数据前",true);
+  if(!snap)toast("未能留取导入前快照，请谨慎继续");
+  let addedRows=0,addedArc=0;
+  try{
+    pushHistory();
+    if(mode==="overwrite"){
+      records=obj.records.filter(r=>r&&r.vals&&typeof r.vals==="object").map(normalizeImportedRecord);
+      records.forEach((r,i)=>{r.vals.A=String(i+1);});
+      if(obj.meta&&typeof obj.meta==="object")applyProjMeta(obj.meta);
+      if(Array.isArray(obj.archives)){
+        const list=obj.archives.map(normalizeArchive).filter(Boolean);
+        if(snap&&!list.some(a=>a.id===snap.id))list.unshift(snap);
+        if(!setArchives(list))throw new Error("存档库写入失败，已停止覆盖");
+        currentArchiveId="";
+      }
+      selectedId=null;sortState={col:"",dir:0};$("#tblSearch").value="";
+      saveRecords();renderTable();renderArchiveList();
+      toast("数据已覆盖导入："+records.length+" 行 / "+getArchives().length+" 个存档");
+    }else{
+      const seenRow=new Set(records.map(r=>String(r.id)));
+      obj.records.forEach(r=>{
+        if(!r||!r.vals||typeof r.vals!=="object")return;
+        const id=r.id!=null?String(r.id):"";
+        if(id&&seenRow.has(id))return;
+        const cp=normalizeImportedRecord(r,records.length);
+        records.push(cp);seenRow.add(String(cp.id));addedRows++;
+      });
+      records.forEach((r,i)=>{r.vals.A=String(i+1);});
+      const list=getArchives().slice();
+      const seenArc=new Set(list.map(a=>a.id));
+      (Array.isArray(obj.archives)?obj.archives:[]).map(normalizeArchive).filter(Boolean).forEach(a=>{
+        if(seenArc.has(a.id))return;
+        const cp=JSON.parse(JSON.stringify(a));
+        cp.id=cp.id||genArchiveId();cp.source="import";
+        list.unshift(cp);seenArc.add(cp.id);addedArc++;
+      });
+      if(addedArc&&!setArchives(list))throw new Error("存档库写入失败，行数据已追加但存档未写入");
+      saveRecords();renderTable();renderArchiveList();
+      toast("已追加导入：新增 "+addedRows+" 行 / "+addedArc+" 个存档");
+    }
+  }catch(err){toast("导入失败："+((err&&err.message)||"未知错误"));}
+}
+function exportArchives(list,single){
+  if(!list.length){toast("暂无存档可导出");return;}
+  const data={app:"PipeRegistry",version:ARCHIVE_EXPORT_VERSION,exportTime:new Date().toISOString(),archives:list};
+  const fn="管道等级表存档_"+stampName()+(single?"_"+safeFile(list[0].name):"")+".json";
+  downloadJson(data,fn);
+  toast("已导出 "+list.length+" 个存档");
+}
+function exportAllArchives(){exportArchives(getArchives(),false);}
+function exportSelectedArchives(){exportArchives(getArchives().filter(a=>archiveSelected.has(a.id)),false);}
+function exportOneArchive(id){
+  const a=getArchives().find(x=>x.id===id);
+  if(!a){toast("存档不存在");return;}
+  exportArchives([a],true);
+}
+function importArchivesFile(file){
+  file.text().then(text=>{
+    let data;
+    try{data=JSON.parse(text);}catch(e){toast("导入失败：不是合法 JSON");return;}
+    /* 整机备份（含 records）走整机导入流程 */
+    if(data&&!Array.isArray(data)&&Array.isArray(data.records)){startFullImport(data);return;}
+    const incoming=Array.isArray(data)?data:(data&&Array.isArray(data.archives)?data.archives:null);
+    if(!incoming){toast("文件格式无效（缺少 archives 数组）");return;}
+    const valid=incoming.map(normalizeArchive).filter(Boolean);
+    if(!valid.length){toast("文件中没有可用存档（结构校验未通过）");return;}
+    showChoiceModal("导入 "+valid.length+" 个存档","检测到 "+valid.length+" 个有效存档，跳过 "+(incoming.length-valid.length)+" 个损坏项。同 id 的存档如何处理？",[
+      {label:"覆盖同 id",cls:"primary",onClick:()=>doImportArchives(valid,"overwrite")},
+      {label:"保留两者（换新 id）",cls:"",onClick:()=>doImportArchives(valid,"new")},
+      {label:"跳过重复",cls:"",onClick:()=>doImportArchives(valid,"skip")},
+      {label:"取消",cls:"",onClick:()=>{}}
+    ]);
+  }).catch(e=>toast("导入失败："+((e&&e.message)||"文件读取错误")));
+}
+function doImportArchives(list,mode){
+  const existing=getArchives().slice();
+  let added=0,updated=0,skipped=0;
+  list.forEach(a=>{
+    const item=JSON.parse(JSON.stringify(a));
+    item.source="import";
+    if(item.kind==="auto")item.kind="manual";
+    const i=existing.findIndex(x=>x.id===item.id);
+    if(i>=0){
+      if(mode==="skip"){skipped++;return;}
+      if(mode==="new"){item.id=genArchiveId();existing.unshift(item);added++;return;}
+      existing[i]=item;updated++;return;
+    }
+    item.id=item.id||genArchiveId();
+    existing.unshift(item);added++;
+  });
+  existing.sort((a,b)=>new Date(b.time)-new Date(a.time));
+  if(!setArchives(existing))return;
+  renderArchiveList();
+  toast("导入完成：新增 "+added+" · 覆盖 "+updated+" · 跳过 "+skipped);
+}
+
+/* ====== 搜索 / 排序 / 分组（按管道等级分文件夹）/ 分页 / 渲染 ====== */
+function onArchiveSearch(){archiveQuery=($("#archSearch").value||"").trim().toLowerCase();archivePage=1;renderArchiveList();}
+function onArchiveSortChange(){archiveSort=$("#archiveSort").value;archivePage=1;renderArchiveList();}
+function onArchiveViewChange(){
+  archiveView=$("#archiveView").value==="flat"?"flat":"group";
+  archivePage=1;
+  try{localStorage.setItem(ARCHIVE_VIEW_KEY,archiveView);}catch(e){}
+  renderArchiveList();
+}
+function gotoArchivePage(p){archivePage=p;renderArchiveList();const b=$("#archiveBody");if(b)b.scrollTop=0;}
+/* 分组依据：存档内 rows 的管道等级 (B)（去重）；一份存档含多个等级会出现在多个文件夹 */
+function archiveGradeKeys(arch){
+  const set=new Set();
+  (arch.rows||[]).forEach(r=>{const g=String(r.vals&&r.vals.B||"").trim();if(g)set.add(g);});
+  return set.size?Array.from(set):[""];
+}
+function archiveGroups(list){
+  const map=new Map();
+  list.forEach(a=>archiveGradeKeys(a).forEach(p=>{
+    if(!map.has(p))map.set(p,[]);
+    map.get(p).push(a);
+  }));
+  let entries=Array.from(map.entries());
+  const label=p=>p||"未填等级";
+  const timeOf=(items,newest)=>{
+    const ts=items.map(a=>new Date(a.time).getTime()||0);
+    return newest?Math.max.apply(null,ts):Math.min.apply(null,ts);
+  };
+  const rowsOf=items=>items.reduce((n,a)=>n+(a.rows?a.rows.length:0),0);
+  if(archiveSort==="rows-desc")entries.sort((a,b)=>rowsOf(b[1])-rowsOf(a[1]));
+  else if(archiveSort==="time-asc")entries.sort((a,b)=>timeOf(a[1],false)-timeOf(b[1],false));
+  else if(archiveSort==="time-desc")entries.sort((a,b)=>timeOf(b[1],true)-timeOf(a[1],true));
+  else entries.sort((a,b)=>label(a[0]).localeCompare(label(b[0]),"zh-CN"));
+  const emptyIdx=entries.findIndex(e=>!e[0]);
+  if(emptyIdx>=0)entries.push(entries.splice(emptyIdx,1)[0]);/* 未填等级永远排最后 */
+  return entries;
+}
+function filteredArchives(){
+  let arr=getArchives().slice();
+  if(archiveQuery)arr=arr.filter(a=>(a.name+" "+(a.note||"")+" "+archiveGradeKeys(a).join(" ")).toLowerCase().indexOf(archiveQuery)>=0);
+  if(archiveSort==="time-asc")arr.sort((a,b)=>new Date(a.time)-new Date(b.time));
+  else if(archiveSort==="name-asc")arr.sort((a,b)=>a.name.localeCompare(b.name,"zh-CN"));
+  else if(archiveSort==="rows-desc")arr.sort((a,b)=>b.rows.length-a.rows.length);
+  else arr.sort((a,b)=>new Date(b.time)-new Date(a.time));
+  return arr;
+}
+function pageSlice(list,size){
+  const pages=Math.max(1,Math.ceil(list.length/size));
+  archivePage=Math.min(Math.max(1,archivePage),pages);
+  return list.slice((archivePage-1)*size,archivePage*size);
+}
+function archiveVisible(arr){return pageSlice(arr,ARCHIVE_PAGE_SIZE);}
+function archiveVisibleGroups(groups){return pageSlice(groups,ARCHIVE_GROUP_PAGE_SIZE);}
+function archiveVisibleList(){
+  const arr=filteredArchives();
+  if(archiveView==="group"){
+    const ids=[];
+    archiveVisibleGroups(archiveGroups(arr)).forEach(g=>g[1].forEach(a=>ids.push(a)));
+    return ids;
+  }
+  return archiveVisible(arr);
+}
+function syncArchiveCheckAll(){
+  const cb=$("#archiveCheckAll");if(!cb)return;
+  const vis=archiveVisibleList();
+  const on=vis.filter(a=>archiveSelected.has(a.id)).length;
+  cb.checked=vis.length>0&&on===vis.length;
+  cb.indeterminate=on>0&&on<vis.length;
+}
+function toggleArchiveSelectAll(on){
+  archiveVisibleList().forEach(a=>on?archiveSelected.add(a.id):archiveSelected.delete(a.id));
+  renderArchiveList();
+}
+function toggleAllArchiveGroups(){
+  const groups=archiveGroups(filteredArchives());
+  const anyOpen=groups.some(g=>!archiveCollapsed.has(g[0]));
+  if(anyOpen)groups.forEach(g=>archiveCollapsed.add(g[0]));
+  else archiveCollapsed.clear();
+  renderArchiveList();
+}
+function updateGroupToggleLabel(){
+  const btn=$("#archiveGroupToggle");
+  if(!btn)return;
+  btn.style.display=archiveView==="group"?"":"none";
+  const groups=archiveGroups(filteredArchives());
+  const allClosed=groups.length>0&&groups.every(g=>archiveCollapsed.has(g[0]));
+  btn.textContent=allClosed?"全部展开":"全部收起";
+}
+/* 点选存档，把对应管道等级填进底部「存档名」输入框；只改输入框，不动表格数据 */
+function fillArchiveNameFromNo(no){
+  const input=$("#archName");
+  if(!input)return;
+  const v=String(no==null?"":no).trim();
+  if(!v){toast("这组存档未填管道等级");return;}
+  input.value=v;
+  input.focus();
+  try{input.select();}catch(e){}
+  toast("已填入管道等级: "+v);
+}
+function pickArchiveGrade(id){
+  const arch=getArchives().find(a=>a.id===id);
+  if(!arch){toast("存档不存在");return;}
+  const nos=archiveGradeKeys(arch).filter(Boolean);
+  if(!nos.length){
+    const input=$("#archName");
+    if(input){input.value=String(arch.name||"").trim();input.focus();}
+    toast("该存档未填管道等级，已填入存档名称");
+    return;
+  }
+  if(nos.length===1){fillArchiveNameFromNo(nos[0]);return;}
+  const opts=nos.map(n=>({label:n,cls:"",onClick:()=>fillArchiveNameFromNo(n)}));
+  opts.push({label:"取消",cls:"",onClick:()=>{}});
+  showChoiceModal("选择管道等级","该存档包含多个管道等级，选一个填入下方保存框：",opts);
+}
+function onArchiveBodyClick(e){
+  /* data-act 优先：分组头里的「填入」按钮不该触发折叠 */
+  const el=e.target.closest&&e.target.closest("[data-act]");
+  if(el){
+    const act=el.dataset.act,id=el.dataset.id;
+    if(act==="pick-no"){pickArchiveGrade(id);return;}
+    if(act==="pick-group-no"){fillArchiveNameFromNo(el.dataset.group||"");return;}
+    if(act==="select"){el.checked?archiveSelected.add(id):archiveSelected.delete(id);syncArchiveCheckAll();return;}
+    if(act==="load")loadArchive(id);
+    else if(act==="edit")editArchiveMeta(id);
+    else if(act==="copy")duplicateArchive(id);
+    else if(act==="export")exportOneArchive(id);
+    else if(act==="delete")deleteArchive(id);
+    return;
+  }
+  const head=e.target.closest&&e.target.closest(".archive-group-head");
+  if(head){
+    const key=head.dataset.group||"";
+    if(archiveCollapsed.has(key))archiveCollapsed.delete(key);else archiveCollapsed.add(key);
+    renderArchiveList();
+  }
+}
+function renderArchivePager(total,size,unit){
+  const el=$("#archivePager");
+  if(!el)return;
+  const pageSize=size||ARCHIVE_PAGE_SIZE;
+  const pages=Math.max(1,Math.ceil(total/pageSize));
+  el.innerHTML="共 "+total+" "+(unit||"个")+" · 第 "+archivePage+"/"+pages+" 页"+
+    ' <button class="btn sm" data-page="1"'+(archivePage<=1?" disabled":"")+">首页</button>"+
+    ' <button class="btn sm" data-page="'+(archivePage-1)+'"'+(archivePage<=1?" disabled":"")+">上一页</button>"+
+    ' <button class="btn sm" data-page="'+(archivePage+1)+'"'+(archivePage>=pages?" disabled":"")+">下一页</button>"+
+    ' <button class="btn sm" data-page="'+pages+'"'+(archivePage>=pages?" disabled":"")+">末页</button>";
+}
+function archiveCardHtml(arch,groupNo){
+  const sel=archiveSelected.has(arch.id);
+  const size=arch.size||bytesOf(JSON.stringify(arch));
+  const badge=arch.kind==="auto"?'<span class="archive-badge auto">🤖 自动</span>':
+    (arch.source==="import"?'<span class="archive-badge import">导入</span>':
+     (arch.source==="cloud"?'<span class="archive-badge cloud">云端</span>':""));
+  const isCur=currentArchiveId===arch.id;
+  const nos=archiveGradeKeys(arch).filter(Boolean);
+  /* 分组视图：主标题用分组等级（与文件夹一致），存档名降为副标题；平铺视图反之 */
+  const inGroup=archiveView==="group"&&groupNo;
+  const titleText=inGroup?groupNo:arch.name;
+  const subText=inGroup?arch.name:(nos.length?nos.join("、"):"");
+  const aid=escAttr(arch.id);
+  let mod=0;try{mod=arch.rows.filter(r=>changedCount(r)>0).length;}catch(e){}
+  let h='<div class="archive-item'+(isCur?' is-current':'')+(arch.kind==="auto"?' is-auto':'')+'">';
+  h+='<input class="archive-item-check" type="checkbox" data-act="select" data-id="'+aid+'"'+(sel?' checked':'')+' title="勾选以批量操作">';
+  h+='<div class="archive-item-main">';
+  h+='<div class="archive-item-header">';
+  h+='<span class="archive-item-name" data-act="pick-no" data-id="'+aid+'" title="点击把管道等级填入下方保存框">'+esc(titleText)+'</span>';
+  h+=badge+(isCur?'<span class="archive-badge">当前</span>':'');
+  h+='<span class="archive-item-time">'+esc(arch.timeStr)+'</span>';
+  h+='</div>';
+  if(subText&&subText!==titleText)h+='<div class="archive-item-sub">'+(inGroup?'存档名：':'🔖 ')+esc(subText)+'</div>';
+  if(arch.meta&&(arch.meta.no||arch.meta.name))h+='<div class="archive-item-sub">🏷 '+esc([arch.meta.no,arch.meta.name,arch.meta.ver?"R"+arch.meta.ver:""].filter(Boolean).join(" · "))+'</div>';
+  if(arch.note)h+='<div class="archive-item-note">📝 '+esc(arch.note)+'</div>';
+  h+='<div class="archive-item-meta">';
+  h+='<span>📋 '+arch.rows.length+' 行</span>';
+  h+='<span>🏷 '+(nos.length||0)+' 个等级</span>';
+  if(mod)h+='<span>✎ 已手改 '+mod+' 行</span>';
+  h+='<span>💾 '+formatBytes(size)+'</span>';
+  h+='</div>';
+  h+='<div class="archive-item-actions">';
+  h+='<button class="btn primary sm" data-act="load" data-id="'+aid+'">加载</button>';
+  h+='<details class="archive-more"><summary title="编辑 / 复制 / 导出">⋯ 更多</summary>';
+  h+='<div class="archive-more-menu">';
+  h+='<button class="btn sm" data-act="edit" data-id="'+aid+'">✎ 编辑</button>';
+  h+='<button class="btn sm" data-act="copy" data-id="'+aid+'">⧉ 复制</button>';
+  h+='<button class="btn sm" data-act="export" data-id="'+aid+'">📤 导出</button>';
+  h+='</div></details>';
+  h+='<button class="btn danger sm" data-act="delete" data-id="'+aid+'">删除</button>';
+  h+='</div></div></div>';
+  return h;
+}
+function renderFlatArchives(arr,body){
+  let h='<div class="archive-list">';
+  archiveVisible(arr).forEach(a=>{h+=archiveCardHtml(a,"");});
+  h+='</div>';
+  body.innerHTML=h;
+  renderArchivePager(arr.length,ARCHIVE_PAGE_SIZE,"个存档");
+}
+function renderGroupedArchives(arr,body){
+  const groups=archiveGroups(arr);
+  const page=archiveVisibleGroups(groups);
+  let h='<div class="archive-groups">';
+  page.forEach(g=>{
+    const no=g[0],list=g[1];
+    const collapsed=archiveCollapsed.has(no);
+    const rowTotal=list.reduce((n,a)=>n+(a.rows?a.rows.length:0),0);
+    h+='<div class="archive-group'+(collapsed?' collapsed':'')+'">';
+    h+='<div class="archive-group-head" data-group="'+escAttr(no)+'" title="点击展开 / 收起">';
+    h+='<span class="archive-group-arrow">'+(collapsed?'▸':'▾')+'</span>';
+    h+='<span class="archive-group-name">📁 '+esc(no||"未填等级")+'</span>';
+    h+='<span class="archive-group-count">'+list.length+' 个存档 · '+rowTotal+' 行</span>';
+    if(no)h+='<button class="btn sm archive-group-pick" data-act="pick-group-no" data-group="'+escAttr(no)+'" title="把这个管道等级填入下方保存框">🏷 填入</button>';
+    h+='</div>';
+    if(!collapsed){
+      h+='<div class="archive-group-body"><div class="archive-list">';
+      list.forEach(a=>{h+=archiveCardHtml(a,no);});
+      h+='</div></div>';
+    }
+    h+='</div>';
+  });
+  h+='</div>';
+  body.innerHTML=h;
+  renderArchivePager(groups.length,ARCHIVE_GROUP_PAGE_SIZE,"个项目文件夹");
+}
+function renderArchiveList(){
+  const body=$("#archiveBody");
+  if(!body)return;
+  updateArchiveQuota();
+  updateGroupToggleLabel();
+  const all=getArchives();
+  const arr=filteredArchives();
+  if(!arr.length){
+    body.innerHTML='<div class="archive-empty"><div class="icon">📭</div><div>'+(all.length?"没有匹配的存档":"暂无存档")+'</div><div style="font-size:12px;margin-top:8px">'+(all.length?"换个关键词试试":"在下方输入项目名称保存当前配置")+'</div></div>';
+    const pg=$("#archivePager");if(pg)pg.innerHTML="";
+    const cb=$("#archiveCheckAll");if(cb){cb.checked=false;cb.indeterminate=false;}
+    return;
+  }
+  if(archiveView==="group")renderGroupedArchives(arr,body);
+  else renderFlatArchives(arr,body);
+  syncArchiveCheckAll();
+}
+function initArchiveSystem(){
+  const body=$("#archiveBody");
+  if(body)body.addEventListener("click",onArchiveBodyClick);
+  ["archName","archNote"].forEach(id=>{
+    const el=$("#"+id);
+    if(el)el.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();saveArchive();}});
+  });
+  $("#modalMask2").addEventListener("click",e=>{if(e.target.id==="modalMask2")closeArchivePanel();});
+  $("#miniOverlay").addEventListener("click",e=>{if(e.target.id==="miniOverlay")closeMiniModal();});
+  $("#archSearch").addEventListener("input",onArchiveSearch);
+  $("#btnArchSave").addEventListener("click",saveArchive);
+  $("#archiveView").addEventListener("change",onArchiveViewChange);
+  $("#archiveSort").addEventListener("change",onArchiveSortChange);
+  $("#archiveGroupToggle").addEventListener("click",toggleAllArchiveGroups);
+  $("#archiveCheckAll").addEventListener("change",e=>toggleArchiveSelectAll(e.target.checked));
+  $("#archBtnExportSel").addEventListener("click",exportSelectedArchives);
+  $("#archBtnDelSel").addEventListener("click",deleteSelectedArchives);
+  $("#archBtnPurgeAuto").addEventListener("click",purgeAutoArchives);
+  $("#archBtnExportAll").addEventListener("click",exportAllArchives);
+  $("#archBtnImport").addEventListener("click",()=>$("#archImportFile").click());
+  $("#archImportFile").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)importArchivesFile(f);});
+  const pg=$("#archivePager");
+  if(pg)pg.addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b&&!b.disabled)gotoArchivePage(Number(b.dataset.page)||1);});
+  try{const v=localStorage.getItem(ARCHIVE_VIEW_KEY);if(v==="flat"||v==="group")archiveView=v;}catch(e){}
+  const viewSel=$("#archiveView");if(viewSel)viewSel.value=archiveView;
+  const sortSel=$("#archiveSort");if(sortSel)sortSel.value=archiveSort;
+  renderArchiveList();
+}
+
+/* ==================== 3.5 云存档（GitHub Contents API，参照 EquipmentList） ==================== */
+const GH_API="https://api.github.com";
+const LS_GH_CFG="pipe_gh_config_v1",LS_GH_TOKEN="pipe_gh_token_v1",LS_GH_SYNC="pipe_gh_sync_v1";
+const GH_DEF_REPO="syabin/task-data",GH_DEF_PATH="PipeRegistry/pipe-registry-data.json",GH_DEF_BRANCH="main";
+let _ghTokenMemory="",_ghAutoTimer=null,_ghAutoBusy=false,_ghSuppressAuto=false;
+
+function ghVal(id){const el=$("#"+id);return el?String(el.value||"").trim():"";}
+function ghChk(id){const el=$("#"+id);return !!(el&&el.checked);}
+function ghConfig(){
+  return {repo:ghVal("ghRepo")||GH_DEF_REPO,path:ghVal("ghPath")||GH_DEF_PATH,branch:ghVal("ghBranch")||GH_DEF_BRANCH,
+    includeArchives:ghChk("ghIncludeArchives"),autoSync:ghChk("ghAutoSync"),remember:ghChk("ghRemember")};
+}
+function ghSaveConfig(){
+  try{
+    const cfg=ghConfig();
+    localStorage.setItem(LS_GH_CFG,JSON.stringify(cfg));
+    const typed=ghVal("ghToken");
+    if(cfg.remember&&typed){localStorage.setItem(LS_GH_TOKEN,typed);_ghTokenMemory="";}
+    else{localStorage.removeItem(LS_GH_TOKEN);_ghTokenMemory=typed;}
+  }catch(e){}
+  try{updateGhStatus();updateArchSyncLine();}catch(e){}
+}
+function ghLoadConfig(){
+  let cfg={};try{cfg=JSON.parse(localStorage.getItem(LS_GH_CFG)||"{}");}catch(e){}
+  const fill=(id,k,def)=>{const el=$("#"+id);if(el)el.value=cfg[k]||def;};
+  fill("ghRepo","repo",GH_DEF_REPO);fill("ghPath","path",GH_DEF_PATH);fill("ghBranch","branch",GH_DEF_BRANCH);
+  const chk=(id,k,def)=>{const el=$("#"+id);if(el)el.checked=cfg[k]===undefined?def:!!cfg[k];};
+  chk("ghIncludeArchives","includeArchives",true);chk("ghAutoSync","autoSync",false);
+  let tok="";try{tok=localStorage.getItem(LS_GH_TOKEN)||"";}catch(e){}
+  const t=$("#ghToken");if(t)t.value=tok;
+  const r=$("#ghRemember");if(r)r.checked=!!tok&&cfg.remember!==false;
+  try{updateArchSyncLine();setTimeout(()=>{try{updateGhStatus();}catch(e){}},300);}catch(e){}
+}
+function ghGetToken(){return ghVal("ghToken")||_ghTokenMemory||"";}
+function ghGetSync(){try{return JSON.parse(localStorage.getItem(LS_GH_SYNC)||"{}");}catch(e){return {};}}
+function ghSetSync(o){try{localStorage.setItem(LS_GH_SYNC,JSON.stringify(o));}catch(e){}}
+
+/* 云存档内容 = 项目信息 + 当前登记表 + 本机存档库（与「导出整机备份 JSON」同构；直接引用，序列化时只读） */
+async function buildCloudData(withMeta){
+  const cfg=ghConfig();
+  const data={app:"PipeRegistry",version:4,meta:{no:projMeta.no,name:projMeta.name,ver:projMeta.ver},records:records};
+  if(cfg.includeArchives)data.archives=getArchives();
+  if(withMeta)data.exportTime=new Date().toISOString();
+  return data;
+}
+function ghHashStr(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h+":"+s.length;}
+/* 本地内容指纹：分段哈希（登记行串复用 saveRecords 的缓存，存档串仅在存档变化时重算并缓存哈希），
+   没有改变的段直接复用，几百份存档时自动同步的指纹计算也几乎零成本 */
+async function ghLocalFingerprint(){
+  const cfg=ghConfig();
+  let recStr=_ghRecStrCache;
+  if(!recStr){recStr=JSON.stringify(records);_ghRecStrCache=recStr;_ghRecHashCache="";}
+  if(!_ghRecHashCache)_ghRecHashCache=ghHashStr(recStr);
+  const incl=cfg.includeArchives?1:0;
+  let archH="-";
+  if(incl){
+    if(!_ghArchHashCache)_ghArchHashCache=ghHashStr(JSON.stringify(getArchives()));
+    archH=_ghArchHashCache;
+  }
+  return ghHashStr("v4\u0001"+JSON.stringify(projMeta)+"\u0001"+incl+"\u0001"+_ghRecHashCache+"\u0001"+archH);
+}
+function validateCloudData(obj){
+  if(!obj||typeof obj!=="object"||!Array.isArray(obj.records))throw new Error("云端文件结构异常（缺少 records 数组），已中止");
+  if(obj.archives!=null&&!Array.isArray(obj.archives))throw new Error("云端存档库结构异常，已中止");
+  for(const r of obj.records){if(!r||typeof r!=="object"||!r.vals||typeof r.vals!=="object")throw new Error("云端登记行数据异常，已中止");}
+}
+function ghSetStatus(html){const el=$("#ghStatus");if(el)el.innerHTML=html;}
+function ghSetBusy(busy){["ghBtnTest","ghBtnUpload","ghBtnDiff","ghBtnForce","ghBtnPull"].forEach(id=>{const el=$("#"+id);if(el)el.disabled=busy;});}
+async function updateGhStatus(){
+  const s=ghGetSync();
+  if(!s.syncedAt){ghSetStatus("尚未同步。填好仓库 / 文件路径 / 访问令牌后，点「⬆ 上传到 GitHub」建立首次云存档。");return;}
+  let dirty=false;
+  try{dirty=s.localHash!==await ghLocalFingerprint();}catch(e){}
+  ghSetStatus("上次同步："+esc(new Date(s.syncedAt).toLocaleString("zh-CN"))+" · 远端 sha <code>"+esc(String(s.sha||"").slice(0,7))+"</code> · "+
+    (dirty?'<span style="color:#b45309;font-weight:600">本地有未同步改动</span>':'<span style="color:#0f766e">本地与上次同步一致</span>'));
+}
+function updateArchSyncLine(){
+  const el=$("#archSyncLine");if(!el)return;
+  const s=ghGetSync();
+  if(!s.syncedAt){el.textContent=ghChk("ghAutoSync")&&ghGetToken()?"云存档：开启自动上传，尚未首次同步":"云存档：尚未同步";el.style.color="var(--muted)";return;}
+  el.textContent="云存档上次同步："+new Date(s.syncedAt).toLocaleString("zh-CN")+" · sha "+String(s.sha||"").slice(0,7)+(ghChk("ghAutoSync")?" · 自动上传开":"");
+  el.style.color="var(--ok)";
+}
+function ghHandleError(e){
+  let msg=(e&&e.message)||"未知错误";
+  if(msg==="NO_TOKEN")msg="请先填写访问令牌 (PAT)";
+  ghSetStatus('<span style="color:#b91c1c">失败：'+esc(msg)+"</span>");
+  toast("云存档失败："+msg);
+}
+function ghB64Encode(str){const bytes=new TextEncoder().encode(str);let bin="";const chunk=0x8000;for(let i=0;i<bytes.length;i+=chunk)bin+=String.fromCharCode(...bytes.subarray(i,i+chunk));return btoa(bin);}
+function ghB64Decode(b64){const bin=atob(String(b64||"").replace(/\s/g,""));const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return new TextDecoder().decode(u8);}
+async function ghApi(method,url,body){
+  const token=ghGetToken();if(!token)throw new Error("NO_TOKEN");
+  const headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"};
+  if(body)headers["Content-Type"]="application/json";
+  let resp;
+  try{resp=await fetch(url,{method,headers,body:body?JSON.stringify(body):undefined});}
+  catch(e){throw new Error("网络请求失败："+((e&&e.message)||"请检查网络连接"));}
+  let json=null;try{json=await resp.json();}catch(e){}
+  if(!resp.ok){
+    const code=resp.status;
+    let msg=(json&&json.message)||("HTTP "+code);
+    if(code===401)msg="令牌无效或已过期（401）";
+    else if(code===403)msg="权限不足或被限流（403）：令牌需对该仓库授予 Contents 读写权限";
+    else if(code===404)msg="仓库或文件不存在（404）：请检查仓库名、路径与令牌权限";
+    else if(code===409)msg="远端文件已存在且缺少 sha（409）";
+    else if(code===422)msg="提交被拒绝（422）：内容或分支有误";
+    const err=new Error(msg);err.status=code;throw err;
+  }
+  return json;
+}
+function ghFileUrl(cfg){
+  const enc=String(cfg.path).split("/").filter(Boolean).map(encodeURIComponent).join("/");
+  return GH_API+"/repos/"+cfg.repo+"/contents/"+enc;
+}
+/* 读取远端文件：小文件走 Contents API，>1MB 时按 sha 回退 Git Blobs API */
+async function ghFetchFile(cfg,opts){
+  const metaOnly=!!(opts&&opts.metaOnly);
+  let j=await ghApi("GET",ghFileUrl(cfg)+"?ref="+encodeURIComponent(cfg.branch));
+  if(Array.isArray(j))throw new Error("路径 "+cfg.path+" 指向的是目录而非文件，请检查配置");
+  let text="";
+  if(!metaOnly){
+    if(j.encoding==="base64"&&j.content)text=ghB64Decode(j.content);
+    else{
+      if(!j.sha)throw new Error("远端文件缺少 sha，无法读取");
+      const blob=await ghApi("GET",GH_API+"/repos/"+cfg.repo+"/git/blobs/"+encodeURIComponent(j.sha));
+      if(!blob||blob.encoding!=="base64"||typeof blob.content!=="string")throw new Error("读取远端大文件失败（Blobs API 未返回内容）");
+      text=ghB64Decode(blob.content);
+    }
+  }
+  return {sha:j.sha,text,size:j.size||0};
+}
+async function ghTestConn(){
+  ghSaveConfig();const cfg=ghConfig();
+  if(!ghGetToken()){ghHandleError(new Error("NO_TOKEN"));return;}
+  ghSetBusy(true);ghSetStatus("正在测试连接…");
+  try{
+    const repo=await ghApi("GET",GH_API+"/repos/"+cfg.repo);
+    let extra="";
+    try{const r=await ghFetchFile(cfg,{metaOnly:true});extra="，云端数据文件 sha "+String(r.sha||"").slice(0,7);}
+    catch(e){if(e.status!==404)throw e;extra="，云端暂无数据文件（首次上传会创建）";}
+    ghSetStatus('<span style="color:#0f766e">连接正常：'+esc(repo.full_name||cfg.repo)+"（"+(repo.private?"私有":"公开")+"）"+esc(extra)+"</span>");
+    toast("GitHub 连接正常");
+  }catch(e){ghHandleError(e);}
+  finally{ghSetBusy(false);}
+}
+async function ghUpload(opts){
+  const silent=!!(opts&&opts.silent),force=!!(opts&&opts.force);
+  const cfg=ghConfig();
+  if(!ghGetToken()){ghHandleError(new Error("NO_TOKEN"));return {ok:false,reason:"no-token"};}
+  if(!silent)ghSetBusy(true);
+  try{
+    let remote=null;
+    try{remote=await ghFetchFile(cfg,{metaOnly:true});}catch(e){if(e.status!==404)throw e;}
+    const sync=ghGetSync();
+    if(!force&&remote&&sync.sha&&sync.sha!==remote.sha){
+      ghSetStatus('<span style="color:#b91c1c;font-weight:600">检测到冲突，已拒绝覆盖（云端已被其他设备改动）。请先「🔍 对比云端差异」，再决定拉取或强制覆盖。</span>');
+      return {ok:false,reason:"conflict"};
+    }
+    if(!force&&remote&&!sync.sha&&silent)return {ok:false,reason:"need-confirm"};
+    if(!force&&!remote&&sync.sha&&silent)return {ok:false,reason:"need-confirm"};
+    ghSetStatus("正在上传…"+(force?"（强制覆盖）":""));
+    /* 自动同步：挑空闲时机再做整包序列化 / base64，避免和点击、输入抢主线程 */
+    if(silent&&window.requestIdleCallback)await new Promise(r=>requestIdleCallback(()=>r(),{timeout:1200}));
+    const data=await buildCloudData(true);
+    const body={message:"chore(pipe-registry): 更新管道登记表云存档 "+new Date().toLocaleString("zh-CN"),content:ghB64Encode(JSON.stringify(data,null,2)),branch:cfg.branch};
+    if(remote)body.sha=remote.sha;
+    const res=await ghApi("PUT",ghFileUrl(cfg),body);
+    const newSha=(res.content&&res.content.sha)||(remote&&remote.sha);
+    const fp=await ghLocalFingerprint();
+    ghSetSync({sha:newSha,syncedAt:new Date().toISOString(),localHash:fp});
+    ghSetStatus('<span style="color:#0f766e">'+(force?"强制覆盖成功":"上传成功")+'，远端 sha <code>'+esc(String(newSha||"").slice(0,7))+"</code> · 登记 "+data.records.length+" 行"+(data.archives?" / 存档 "+data.archives.length+" 份":"")+"</span>");
+    if(!silent)toast("已上传到 GitHub 云存档");
+    updateArchSyncLine();
+    return {ok:true,sha:newSha};
+  }catch(e){ghHandleError(e);return {ok:false,reason:"error",error:e};}
+  finally{if(!silent)ghSetBusy(false);}
+}
+function ghDiffCard(v,label){return `<div style="flex:1;min-width:92px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px;text-align:center;font-size:11px;color:var(--muted)"><b style="display:block;font-size:17px;color:var(--brand)">${esc(String(v))}</b>${esc(label)}</div>`;}
+function computeCloudDiff(local,remote){
+  const L=new Map((local.records||[]).map(r=>[String(r.id),r]));
+  const R=new Map((remote.records||[]).map(r=>[String(r.id),r]));
+  const fields=["B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"];
+  let added=0,removed=0,changed=0;const samples=[];
+  L.forEach((r,id)=>{
+    if(!R.has(id)){added++;return;}
+    const x=R.get(id),diff=[];
+    for(const c of fields){if(norm(r.vals?.[c]??"")!==norm(x.vals?.[c]??""))diff.push(c);}
+    if(diff.length){changed++;if(samples.length<8)samples.push(`${r.vals?.B||"?"} ${r.vals?.D||r.vals?.C||""} · 差异列 ${diff.join(",")}`);}
+  });
+  R.forEach((r,id)=>{if(!L.has(id))removed++;});
+  return {added,removed,changed,samples,archLocal:(local.archives||[]).length,archRemote:(remote.archives||[]).length};
+}
+async function ghShowDiff(){
+  const cfg=ghConfig(),box=$("#ghDiff");
+  box.innerHTML="";ghSetBusy(true);ghSetStatus("正在对比云端差异…");
+  try{
+    let remote;
+    try{remote=await ghFetchFile(cfg);}
+    catch(e){
+      if(e.status===404){box.innerHTML=`<div style="font-size:12px;color:var(--muted);padding:8px 10px;border:1px dashed var(--line2);border-radius:6px">云端还没有数据文件。本地有 <b>${records.length}</b> 行登记${cfg.includeArchives?`、${(await getArchives()).length} 份存档`:""}，点「⬆ 上传到 GitHub」即可建立首次云存档。</div>`;ghSetStatus("远端还没有数据文件");return;}
+      throw e;
+    }
+    let obj;try{obj=JSON.parse(remote.text);}catch(e){throw new Error("云端文件不是合法 JSON，无法对比");}
+    validateCloudData(obj);
+    const local=await buildCloudData(false);
+    const d=computeCloudDiff(local,obj);
+    const sync=ghGetSync(),conflict=!!(sync.sha&&sync.sha!==remote.sha);
+    let html='<div style="border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel2);font-size:12px;line-height:1.7">';
+    html+='<div style="color:var(--muted)">仓库 '+esc(cfg.repo)+" · "+esc(cfg.path)+" · 分支 "+esc(cfg.branch)+" · 云端 sha <code>"+esc(String(remote.sha||"").slice(0,7))+"</code></div>";
+    if(conflict)html+='<div style="color:#b45309;font-weight:600">⚠ 云端已被其他设备改动（本机上次同步 sha '+esc(String(sync.sha||"").slice(0,7))+" → 云端 "+esc(String(remote.sha||"").slice(0,7))+"），普通上传会拒绝覆盖。</div>";
+    html+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'+ghDiffCard(d.added,"本地新增行")+ghDiffCard(d.removed,"云端独有行")+ghDiffCard(d.changed,"内容有差异")+ghDiffCard(d.archLocal+" / "+d.archRemote,"存档 本地/云端")+"</div>";
+    html+=d.samples.length?d.samples.map(s=>`<div style="padding:4px 8px;border-left:3px solid #d97706;background:#fffbeb;margin:4px 0;border-radius:4px">${esc(s)}</div>`).join(""):'<div style="color:var(--muted)">本地与云端没有逐行差异。</div>';
+    html+='<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" id="ghDiffPull">⬇ 采纳云端（覆盖本地）</button><button class="btn sm danger" id="ghDiffForce">⚠ 以本地强制覆盖云端</button><button class="btn sm" id="ghDiffClose" style="margin-left:auto">收起</button></div></div>';
+    box.innerHTML=html;
+    $("#ghDiffClose").onclick=()=>{box.innerHTML="";};
+    $("#ghDiffPull").onclick=()=>{ghConfirmPull();};
+    $("#ghDiffForce").onclick=()=>{ghConfirmForce();};
+    ghSetStatus("差异对比完成。");
+  }catch(e){ghHandleError(e);}
+  finally{ghSetBusy(false);}
+}
+async function applyCloudData(obj){
+  const cfg=ghConfig();
+  const snap=createAutoSnapshot("云端拉取前",true);
+  if(!snap)toast("未能留取拉取前快照，请谨慎继续");
+  pushHistory();
+  _ghSuppressAuto=true;
+  try{
+    records=obj.records.map(r=>{const vals={...(r.vals||{})};return {id:r.id||uid(),vals,src:(r.src&&typeof r.src==="object")?{...r.src}:{...vals}};});
+    records.forEach((r,i)=>{r.vals.A=String(i+1);});
+    if(obj.meta&&typeof obj.meta==="object")applyProjMeta(obj.meta);
+    if(Array.isArray(obj.archives)&&cfg.includeArchives){
+      const list=obj.archives.map(normalizeArchive).filter(Boolean);
+      if(snap&&!list.some(a=>a.id===snap.id))list.unshift(snap);
+      if(!setArchives(list))throw new Error("本机存档库写入失败，已停止覆盖");
+      currentArchiveId="";
+      renderArchiveList();
+    }
+    selectedId=null;sortState={col:"",dir:0};
+    saveRecords();renderTable();
+  }finally{_ghSuppressAuto=false;}
+}
+async function ghPullTask(){
+  const cfg=ghConfig();
+  if(!ghGetToken()){ghHandleError(new Error("NO_TOKEN"));return;}
+  ghSaveConfig();ghSetBusy(true);ghSetStatus("正在拉取云端数据…");
+  _ghSuppressAuto=true;
+  try{
+    let remote;
+    try{remote=await ghFetchFile(cfg);}catch(e){if(e.status===404)throw new Error("云端还没有数据文件，请先上传");throw e;}
+    let obj;try{obj=JSON.parse(remote.text);}catch(e){throw new Error("云端文件不是合法 JSON，已中止");}
+    validateCloudData(obj);
+    await applyCloudData(obj);
+    const fp=await ghLocalFingerprint();
+    ghSetSync({sha:remote.sha,syncedAt:new Date().toISOString(),localHash:fp});
+    ghSetStatus('<span style="color:#0f766e">拉取成功：已恢复 '+obj.records.length+" 行登记"+((Array.isArray(obj.archives)&&cfg.includeArchives)?" / "+obj.archives.length+" 份存档":"")+"（拉取前本地状态已自动留快照）</span>");
+    toast("已从 GitHub 拉取云存档");
+    updateArchSyncLine();
+  }catch(e){ghHandleError(e);}
+  finally{_ghSuppressAuto=false;ghSetBusy(false);}
+}
+function ghConfirmUpload(){
+  const cfg=ghConfig();if(!ghGetToken()){ghHandleError(new Error("NO_TOKEN"));return;}
+  (async()=>{
+    const nArch=cfg.includeArchives?(await getArchives()).length:null;
+    showConfirm("上传到 GitHub 云存档",
+      `确定把当前登记表（${records.length} 行）${nArch!=null?` + 本机存档（${nArch} 份）`:""}上传到：\n${cfg.repo} → ${cfg.path}（分支 ${cfg.branch}）\n\n云端已有文件且本机没有同步记录时会直接覆盖，建议先点「对比云端差异」。`,
+      ()=>{ghUpload({});},"取消","确认上传");
+  })();
+}
+function ghConfirmForce(){
+  const cfg=ghConfig();if(!ghGetToken()){ghHandleError(new Error("NO_TOKEN"));return;}
+  showConfirm("强制覆盖云端",
+    `确定用本地数据强制覆盖云端？\n${cfg.repo} → ${cfg.path}（分支 ${cfg.branch}）\n\n云端当前内容将被完全替换且不检查冲突，建议先对比差异。`,
+    ()=>{ghUpload({force:true});},"取消","强制覆盖");
+}
+function ghConfirmPull(){
+  const cfg=ghConfig();if(!ghGetToken()){ghHandleError(new Error("NO_TOKEN"));return;}
+  showConfirm("从 GitHub 拉取云存档",
+    `确定从 ${cfg.repo} → ${cfg.path}（分支 ${cfg.branch}）拉取并覆盖本地？\n\n将替换当前登记表（${records.length} 行）${cfg.includeArchives?"与本机存档库":""}；拉取前会自动留一份本地快照，可用 Ctrl+Z 撤销登记表改动。`,
+    ()=>{ghPullTask();},"取消","确认拉取");
+}
+
+/* 自动静默上传（保存后约 3 秒；冲突/首次同步暂停并提示） */
+function scheduleGhAutoSync(){
+  if(_ghSuppressAuto||_ghAutoBusy||!ghChk("ghAutoSync"))return;
+  if(_ghAutoTimer)clearTimeout(_ghAutoTimer);
+  _ghAutoTimer=setTimeout(()=>{
+    _ghAutoTimer=null;
+    if(window.requestIdleCallback)requestIdleCallback(()=>runGhAutoSync(),{timeout:1500});
+    else runGhAutoSync();
+  },3000);
+}
+async function runGhAutoSync(){
+  if(_ghAutoBusy||_ghSuppressAuto||!ghChk("ghAutoSync"))return;
+  if(!ghGetToken()){updateArchSyncLine();return;}
+  _ghAutoBusy=true;
+  try{
+    const fp=await ghLocalFingerprint(),sync=ghGetSync();
+    if(fp===sync.localHash){updateArchSyncLine();return;}
+    const res=await ghUpload({silent:true});
+    if(res&&res.ok)updateArchSyncLine();
+    else if(res&&res.reason==="conflict")toast("云端有改动，自动上传已暂停，请打开「☁ 云存档」处理");
+    else if(res&&res.reason==="need-confirm")toast("首次云存档需手动上传一次（请打开「☁ 云存档」）");
+  }catch(e){}
+  finally{_ghAutoBusy=false;}
+}
+
+/* ==================== 4. 选型筛选逻辑 ==================== */
+function colLabel(letter){const m=LIB?.colMeta.find(x=>x.col===letter);return m?`${m.cn} (${letter})`:letter;}
+function gradeOptions(extra){
+  const set=new Set(LIB?(LIB.gradeCodes||[]):[]);
+  if(LIB)for(const r of LIB.indexRows){if(isGradeCode(r.vals.B))set.add(r.vals.B);}
+  if(extra)set.add(extra);
+  return [...set].sort();
+}
+function materialOptions(){
+  const map=new Map();
+  for(const r of LIB.indexRows){
+    /* 同一行 C、D 相同时只算 1 行，避免“2 行”与候选 1 条不一致 */
+    const vals=[...new Set([r.vals.C,r.vals.D].filter(Boolean))];
+    for(const v of vals){
+      let o=map.get(v);if(!o){o={value:v,count:0,c:false,d:false};map.set(v,o);}
+      o.count++;
+      if(r.vals.C===v)o.c=true;
+      if(r.vals.D===v)o.d=true;
+    }
+  }
+  return [...map.values()].sort((a,b)=>b.count-a.count||a.value.localeCompare(b.value,"zh"));
+}
+function blankSel(){sel.materials=[];sel.grade="";sel.kw="";sel.facets=[];}
+function currentCandidates(){
+  if(!LIB)return [];
+  const kw=sel.kw.trim().toLowerCase(),mats=sel.materials;
+  const out=[];
+  LIB.indexRows.forEach((r,i)=>{
+    const v=r.vals;
+    if(mats.length&&!mats.some(m=>v.C===m||v.D===m))return;
+    if(sel.grade&&norm(v.B)!==sel.grade)return;
+    for(const f of sel.facets){if(norm(v[f.col]??"")!==f.value)return;}
+    if(kw){
+      let hit=false;
+      for(const m of LIB.colMeta){if(m.col==="A")continue;if(String(v[m.col]??"").toLowerCase().includes(kw)){hit=true;break;}}
+      if(!hit)return;
+    }
+    out.push({i,vals:v});
+  });
+  return out;
+}
+function changedCount(rec){
+  if(!LIB)return 0;let n=0;
+  for(const m of LIB.colMeta){if(m.col==="A")continue;if(norm(rec.vals?.[m.col]??"")!==norm(rec.src?.[m.col]??""))n++;}
+  return n;
+}
+
+/* ==================== 5. 界面渲染 ==================== */
+function updateTplStatus(){
+  const dot=$("#refDot"),text=$("#tplText"),time=$("#tplTime"),banner=$("#refBanner");
+  if(!LIB){dot.className="ref-dot";text.textContent="未加载模板";time.textContent="";banner.classList.add("show");return;}
+  banner.classList.remove("show");dot.className="ref-dot "+(tplFromCache?"cached":"loaded");
+  const s=LIB.stats;text.textContent=`选型库: ${s.rows} 行 · ${s.materials} 种物料 · ${s.grades} 个等级 · ${s.details} 张分表`;
+  const t=getTplMeta()?.time||"";
+  if(t){const d=new Date(t),p=n=>String(n).padStart(2,"0");time.textContent=`(${tplFromCache?"缓存: ":""}${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())})`;}
+  else time.textContent="";
+}
+function initDatalists(){
+  const fill=(id,vals)=>{const el=$(id);if(el)el.innerHTML=uniq(vals).map(v=>`<option value="${esc(v)}"></option>`).join("");};
+  const ir=LIB.indexRows;
+  fill("#dlC",ir.map(r=>r.vals.C));fill("#dlD",ir.map(r=>r.vals.D));fill("#dlF",ir.map(r=>r.vals.F));
+  fill("#dlG",ir.map(r=>r.vals.G));fill("#dlH",ir.map(r=>r.vals.H));fill("#dlI",ir.map(r=>r.vals.I));fill("#dlJ",ir.map(r=>r.vals.J));
+  const gs=gradeOptions();
+  $("#fGrade").innerHTML='<option value="">全部等级</option>'+gs.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join("");
+  $("#fGrade").value=sel.grade||"";
+}
+function syncPickerInputs(){
+  $("#matSearch").value="";
+  $("#fGrade").value=sel.grade||"";
+  $("#fKw").value=sel.kw||"";
+}
+function renderMatList(){
+  const box=$("#matList"),q=$("#matSearch").value.trim().toLowerCase();
+  if(!LIB){box.classList.add("hidden");return;}
+  const on=new Set(sel.materials);
+  const list=MAT_OPTS.filter(o=>!q||o.value.toLowerCase().includes(q));
+  const tip=`<div class="mat-tip"><span>可多选：同一批结果连续勾选（重新输入搜索会清空已选），已选 <b>${on.size}</b> 项</span>${on.size?'<a href="javascript:void 0" data-mclear="1" style="color:var(--brand)">清空已选</a>':""}</div>`;
+  if(!list.length){box.innerHTML=tip+'<div class="mat-empty">没有匹配的物料（C/D 列）</div>';}
+  else{
+    box.innerHTML=tip+list.slice(0,80).map(o=>`<div class="mat-item${on.has(o.value)?" on":""}" data-mat="${esc(o.value)}" title="${esc(o.value)}">
+      <span class="ck">${on.has(o.value)?"✓":""}</span><span class="src-tag">${o.c&&o.d?"C/D":o.c?"C":"D"}</span><span class="mv">${esc(o.value)}</span><span class="mc">${o.count} 行</span></div>`).join("")
+      +(list.length>80?`<div class="mat-empty">还有 ${list.length-80} 项，继续输入缩小范围</div>`:"");
+  }
+  box.classList.remove("hidden");
+}
+function renderFacets(cands){
+  const box=$("#facets");
+  if(!LIB){box.innerHTML="";return;}
+  if(!cands.length){
+    box.innerHTML=`<div class="facet-block none">没有匹配的候选：可点上方条件后的 × 放宽；或清空物料，直接用上面的「管道等级 / 材质关键词」找一条基础行，添加到项目后在右侧手动改 C–J。</div>`;return;
+  }
+  if(cands.length===1){
+    box.innerHTML=`<div class="facet-block unique">✓ 已收窄为唯一一条，点右侧「添加」加入项目（第 ${records.length+1} 行）</div>`;return;
+  }
+  if(!sel.materials.length&&!sel.grade&&!sel.kw.trim()&&!sel.facets.length){
+    box.innerHTML=`<div class="facet-block tip">先在上方选择物料（C/D 列，可多选一起对比），或选管道等级 / 输入材质关键词；候选之间取值不同的字段（差异点）会显示在这里，点取值即可继续收窄。</div>`;
+    return;
+  }
+  const order=["B","C","D","E","F","G","H","I","J"];
+  const metas=LIB.colMeta.filter(m=>m.col!=="A").slice().sort((a,b)=>{
+    const ia=order.indexOf(a.col),ib=order.indexOf(b.col);
+    return (ia<0?99:ia)-(ib<0?99:ib)||a.idx-b.idx;
+  });
+  const groups=[],same=[];
+  for(const m of metas){
+    const map=new Map();
+    for(const c of cands){const v=norm(c.vals[m.col]??"");map.set(v,(map.get(v)||0)+1);}
+    if(map.size===1){const v=[...map.keys()][0];if(v)same.push(`${m.col}: ${short(v,22)}`);continue;}
+    if(map.size<2)continue;
+    const vals=[...map.entries()].sort((a,b)=>b[1]-a[1]);
+    groups.push({m,vals});
+  }
+  let html=`<div class="facet-block"><div class="facet-tt">差异点 · 点一个取值继续收窄（当前候选 ${cands.length} 条，共 ${groups.length} 个差异字段）</div>`;
+  for(const g of groups){
+    html+=`<div class="facet-group"><span class="fg-name" title="${esc(g.m.cn)}">${esc(short(g.m.cn,8))} ${esc(g.m.col)}</span><span class="fg-vals">`+
+      g.vals.map(([v,n])=>`<button class="fchip" data-col="${g.m.col}" data-val="${esc(v)}" title="${esc(v||"(空)")}">${esc(short(v||"—",16))}<i>${n}</i></button>`).join("")+
+      `</span></div>`;
+  }
+  if(same.length)html+=`<div class="same-line">共同点：${esc(same.join("　"))}</div>`;
+  html+=`</div>`;
+  box.innerHTML=html;
+}
+function renderCandList(cands){
+  const box=$("#candList");
+  if(!LIB){box.innerHTML=`<div class="pk-empty">还没有加载选型库。<br>点顶部「📋 加载模板」把《管道材料等级表》拖进来，或从本机缓存载入。</div>`;return;}
+  if(!cands.length){box.innerHTML="";return;}
+  const LIM=60;
+  const html=cands.slice(0,LIM).map(c=>{
+    const v=c.vals;
+    const cVal=v.C||"",dVal=v.D||"";
+    const mat=dVal||cVal||"（无物料）";
+    const cd=dVal?(cVal?`C=${cVal}`:""):"";
+    const l2=CJ_COLS.filter(k=>k!=="C"&&k!=="D"&&v[k]).map(k=>`${k} ${short(v[k],18)}`).join("　");
+    const params=LIB.colMeta.filter(m=>!["A","B","C","D","E","F","G","H","I","J"].includes(m.col)&&v[m.col]).slice(0,4).map(m=>`${m.col} ${short(v[m.col],16)}`).join("　");
+    return `<div class="cand ${cands.length===1?"one":""}" data-i="${c.i}">
+      <div class="cand-l1">
+        <span class="g">${esc(v.B||"无等级")}</span>
+        <span class="mat" title="${esc(mat)}">${esc(short(mat,22))}</span>
+        <span class="cd" title="${esc(cd)}">${esc(short(cd,34))}</span>
+        <span class="ops"><button class="btn primary sm" data-add="${c.i}">添加</button><button class="btn sm" data-more="${c.i}">全列</button></span>
+      </div>
+      ${l2?`<div class="cand-l2">${esc(l2)}</div>`:""}
+      ${params?`<div class="cand-l3">${esc(params)}</div>`:""}
+      <div class="cand-detail hidden" id="cd_${c.i}"><table><tbody>${LIB.colMeta.filter(m=>m.col!=="A"&&v[m.col]).map(m=>`<tr><td class="k">${esc(m.col)} ${esc(m.cn)}</td><td>${esc(v[m.col])}</td></tr>`).join("")}</tbody></table></div>
+    </div>`;
+  }).join("")+(cands.length>LIM?`<div class="pk-empty">仅显示前 ${LIM} 条（共 ${cands.length} 条），继续点差异点或输入关键词收窄。</div>`:"");
+  box.innerHTML=html;
+}
+function renderFilters(){
+  if(!LIB){
+    $("#condChips").innerHTML="";$("#facets").innerHTML="";$("#candCount").textContent="0";$("#candHint").textContent="";renderCandList([]);return;
+  }
+  /* 条件 chips */
+  const chips=[];
+  sel.materials.forEach((m,i)=>chips.push(`<span class="cond-chip">物料 = ${esc(short(m,18))}<button data-rm="m:${i}" title="移除">×</button></span>`));
+  if(sel.grade)chips.push(`<span class="cond-chip">等级 = ${esc(sel.grade)}<button data-rm="grade" title="移除">×</button></span>`);
+  if(sel.kw.trim())chips.push(`<span class="cond-chip">关键词 = ${esc(short(sel.kw,18))}<button data-rm="kw" title="移除">×</button></span>`);
+  sel.facets.forEach((f,i)=>chips.push(`<span class="cond-chip">${esc(f.col)} = ${esc(short(f.value||"—",16))}<button data-rm="f:${i}" title="移除">×</button></span>`));
+  $("#condChips").innerHTML=chips.join("");
+
+  const cands=currentCandidates();
+  $("#candCount").textContent=cands.length;
+  const hint=$("#candHint");
+  if(cands.length===1){hint.textContent="✓ 唯一匹配，可添加";hint.className="cand-hint ok";}
+  else if(!sel.materials.length&&!sel.grade&&!sel.kw.trim()&&!sel.facets.length){hint.textContent="未选条件，显示全部";hint.className="cand-hint";}
+  else if(cands.length>1){hint.textContent=sel.materials.length>1?`已选 ${sel.materials.length} 种物料一起对比 · 点差异点收窄`:"点差异点继续收窄";hint.className="cand-hint";}
+  else if(sel.materials.length||sel.grade||sel.kw||sel.facets.length){hint.textContent="无匹配，请放宽条件或换等级/材质";hint.className="cand-hint";}
+  else{hint.textContent="";hint.className="cand-hint";}
+  renderFacets(cands);
+  renderCandList(cands);
+}
+function renderTable(){
+  const meta=LIB?LIB.colMeta:[];
+  if(!LIB){
+    $("#tblHead").innerHTML="";$("#tblBody").innerHTML="";$("#emptyMsg").style.display="block";$("#emptyMsg").innerHTML='<div class="big">▤</div><div>请先加载选型库模板</div>';
+    $("#statTotal").textContent=records.length;$("#statChanged").textContent="0";$("#statGrade").textContent="0";return;
+  }
+  $("#tblHead").innerHTML=`<th class="sticky-l">操作</th>`+meta.map(m=>{
+    if(m.col==="A")return `<th title="${esc(m.en)}"><small>${esc(m.col)}</small>${esc(m.cn)}</th>`;
+    const on=sortState.col===m.col&&sortState.dir;
+    const arrow=on?(sortState.dir<0?"▼":"▲"):"⇅";
+    return `<th class="sortable${on?" on":""}" data-sort="${esc(m.col)}" title="${esc(m.en)} · 点击按「${esc(m.cn)}」${on&&sortState.dir>0?"降序":"升序"}排序"><small>${esc(m.col)} <i class="sarrow">${arrow}</i></small>${esc(m.cn)}</th>`;
+  }).join("")+`<th>状态</th>`;
+  $("#emptyMsg").innerHTML='<div class="big">▤</div><div>管道等级表还是空的<br>在左侧选择物料并收窄候选，点「添加」把那一行加入项目</div>';
+  const q=$("#tblSearch").value.trim().toLowerCase();
+  const rows=records.filter(r=>{if(!q)return true;const v=r.vals||{};return Object.values(v).join(" ").toLowerCase().includes(q);});
+  $("#tblBody").innerHTML=rows.map(r=>{
+    const v=r.vals||{},chg=changedCount(r);
+    return `<tr data-id="${esc(r.id)}" class="${r.id===selectedId?"sel":""}">
+      <td class="sticky-l"><span class="drag-h" draggable="true" data-drag="${esc(r.id)}" title="按住拖动调整顺序">⋮⋮</span><button class="btn sm" data-edit="${esc(r.id)}">编辑</button><button class="btn sm" data-copy="${esc(r.id)}" title="复制一行">复制</button><button class="btn sm danger" data-del="${esc(r.id)}">删</button></td>
+      ${meta.map(m=>{
+        if(m.col==="A")return `<td title="${esc(v.A||"")}">${esc(v.A||"")}</td>`;
+        const val=v[m.col]||"",mod=norm(val)!==norm(r.src?.[m.col]??"");
+        const star=mod?`<span class="mod-star" title="已手改（库中原值：${esc(norm(r.src?.[m.col]??"")||"空")}；仅网页标记，导出 / 打印不带）">*</span>`:"";
+        if(m.col==="B")return `<td${mod?' class="mod"':""}><span class="badge">${esc(val||"—")}</span>${star}</td>`;
+        return `<td${mod?' class="mod"':""} title="${esc(val)}${mod?"（已手改）":""}">${esc(val)}${star}</td>`;
+      }).join("")}
+      <td class="st">${chg?`<span class="badge warn" title="相对库中原值修改 ${chg} 处">已手改</span>`:`<span class="badge ok">库内原值</span>`}</td></tr>`;
+  }).join("");
+  $("#emptyMsg").style.display=records.length?"none":"block";
+  $("#statTotal").textContent=records.length;
+  $("#statChanged").textContent=records.filter(r=>changedCount(r)).length;
+  $("#statGrade").textContent=uniq(records.map(r=>r.vals?.B).filter(g=>g&&LIB.detailMap[g])).length;
+  updateUndoBtns();
+}
+
+/* ==================== 6. 项目表操作与编辑 ==================== */
+function resetSel(){blankSel();syncPickerInputs();renderFilters();renderMatListHide();}
+function renderMatListHide(){$("#matList").classList.add("hidden");}
+function addCandidate(i){
+  const row=LIB.indexRows[i];if(!row)return;
+  pushHistory();
+  const vals={...row.vals,A:String(records.length+1)};
+  const dupIdx=records.findIndex(r=>JSON.stringify(r.vals?.B)+"|"+CJ_COLS.map(k=>norm(r.vals?.[k]??"")).join("\u0001")===JSON.stringify(vals.B)+"|"+CJ_COLS.map(k=>norm(vals[k]??"")).join("\u0001"));
+  records.push({id:uid(),vals,src:{...row.vals}});
+  saveRecords();renderTable();
+  const multi=sel.materials.length>1;
+  if(multi){renderFilters();}else{resetSel();}
+  const head=dupIdx>=0?`已添加（与第 ${dupIdx+1} 行相同组合）`:`已添加到项目（第 ${records.length} 行）`;
+  toast(multi?`${head}；保留当前多选对比，可继续添加或点「清空条件」`:`${head}，可继续选择下一物料`);
+}
+function deleteRecord(id){
+  const idx=records.findIndex(r=>r.id===id);if(idx<0)return;
+  pushHistory();
+  const name=records[idx].vals?.B||"";
+  records.splice(idx,1);
+  records.forEach((r,i)=>{r.vals.A=String(i+1);});
+  if(selectedId===id)selectedId=null;
+  saveRecords();renderTable();toast(`已删除 ${name} 行，可 Ctrl+Z 撤销`);
+}
+/* 清空整张管道等级表（连同上方项目号 / 项目名称 / 版本号）：必须二次确认；确认后自动留快照 + pushHistory，可撤回 / Ctrl+Z */
+function clearAllRecords(){
+  if(!LIB){toast("请先加载选型库模板");return;}
+  const hasMeta=!!(projMeta.no||projMeta.name||projMeta.ver);
+  if(!records.length&&!hasMeta){toast("管道等级表已经是空的");return;}
+  const n=records.length;
+  const q1=n?`确定清空当前全部 ${n} 行登记${hasMeta?"，并清空上方「项目号 / 项目名称 / 版本号」":""}吗？`:`当前管道等级表没有登记行，确定清空上方「项目号 / 项目名称 / 版本号」吗？`;
+  showConfirm("确认清空管道等级表",
+    `${q1}\n清空前会自动留一份快照，清空后可点提示条「↩ 撤回」或按 Ctrl+Z 恢复（项目信息一并恢复）；选型库模板不受影响。`,
+    ()=>{
+      const snap=createAutoSnapshot("清空管道等级表前",true);
+      const metaSnap={no:projMeta.no,name:projMeta.name,ver:projMeta.ver};
+      pushHistory(metaSnap);
+      records=[];selectedId=null;sortState={col:"",dir:0};$("#tblSearch").value="";
+      projMeta={no:"",name:"",ver:""};syncProjMetaInputs();saveProjMeta();
+      saveRecords();renderTable();renderArchiveList();
+      let undone=false;
+      const doUndo=()=>{if(undone)return;undone=true;undo();toast("已撤回清空");};
+      showUndoToast(`已清空管道等级表（原 ${n} 行）${hasMeta?"及项目信息":""}${snap?"，清空前已自动留快照":""}`,doUndo);
+    },()=>{},
+    "确认清空");
+}
+function copyRecord(id){
+  const r=records.find(x=>x.id===id);if(!r)return;
+  pushHistory();
+  const n=JSON.parse(JSON.stringify(r));n.id=uid();n.vals.A=String(records.length+1);
+  records.push(n);saveRecords();renderTable();toast("已复制一行");
+}
+/* 拖动排序：把 dragId 行移动到 targetId 行之前/之后，并重排序号 A */
+function moveRecord(dragId,targetId,after){
+  if(!dragId||!targetId||dragId===targetId)return false;
+  const from=records.findIndex(r=>r.id===dragId);if(from<0)return false;
+  const rec=records[from];
+  const next=records.slice();next.splice(from,1);
+  let ti=next.findIndex(r=>r.id===targetId);if(ti<0)return false;
+  if(after)ti+=1;
+  next.splice(ti,0,rec);
+  if(next.every((r,i)=>r===records[i]))return false;
+  pushHistory();
+  records=next;
+  records.forEach((r,i)=>{r.vals=r.vals||{};r.vals.A=String(i+1);});
+  saveRecords();renderTable();
+  return true;
+}
+/* 表头点击排序：按该列值升序/降序重排登记行并重排序号 A（可 Ctrl+Z 撤销） */
+function sortRecordsBy(col){
+  if(!LIB||!records.length)return;
+  const dir=sortState.col===col?(sortState.dir===1?-1:1):1;
+  const key=r=>norm(r.vals?.[col]??"");
+  const sorted=records.map((r,i)=>({r,i})).sort((a,b)=>{
+    const va=key(a.r),vb=key(b.r);
+    if(!va&&!vb)return a.i-b.i;
+    if(!va)return 1;/* 空值始终排最后 */
+    if(!vb)return -1;
+    const c=va.localeCompare(vb,"zh-Hans-CN",{numeric:true,sensitivity:"base"});
+    return (dir<0?-c:c)||(a.i-b.i);
+  });
+  const changed=sorted.some((x,i)=>x.r!==records[i]);
+  if(changed){
+    pushHistory();
+    records=sorted.map(x=>x.r);
+    records.forEach((r,i)=>{r.vals=r.vals||{};r.vals.A=String(i+1);});
+    saveRecords();
+  }
+  sortState={col,dir};
+  renderTable();
+  const m=LIB.colMeta.find(x=>x.col===col);
+  toast(`已按「${m?m.cn:col}」${dir<0?"降序":"升序"}排序${changed?"，序号已重排（Ctrl+Z 可撤销）":"（顺序未变）"}`);
+}
+/* 按原表取某个等级的 K–AI 参数行：同等级各行 K–AI 相同；优先选 C/D 相同的行 */
+function gradeParamRow(grade,vals){
+  if(!grade||!LIB)return null;
+  let first=null,sameD=null;
+  for(const r of LIB.indexRows){
+    if(r.vals.B!==grade)continue;
+    if(!first)first=r.vals;
+    if(vals&&vals.D&&r.vals.D===vals.D){if(vals.C&&r.vals.C===vals.C)return r.vals;if(!sameD)sameD=r.vals;}
+  }
+  return sameD||first;
+}
+/* 把新等级在原表中的 K–AI 写进当前编辑行（C–J 不动） */
+function applyGradeParams(grade){
+  if(!editing||!LIB)return {ok:false,reason:"noedit"};
+  const row=gradeParamRow(grade,editing.vals);
+  if(!row)return {ok:false,reason:"notfound"};
+  const jIdx=LIB.colMeta.find(m=>m.col==="J")?.idx??9;
+  let n=0;
+  for(const m of LIB.colMeta){
+    if(m.idx<=jIdx)continue;
+    const v=row[m.col];
+    if(v!=null&&norm(v)!==""){editing.vals[m.col]=v;n++;}else delete editing.vals[m.col];
+  }
+  return {ok:true,count:n};
+}
+function fillEditor(){
+  const v=editing.vals||{},meta=LIB.colMeta;
+  $("#edSeq").textContent=v.A||"—";
+  const jIdx=meta.findIndex(m=>m.col==="J");
+  const basic=meta.slice(1,jIdx+1),params=meta.slice(jIdx+1);
+  $("#edBasic").innerHTML=basic.map(m=>{
+    const lab=`<label title="${esc(m.en)}">${esc(m.cn)} (${m.col})</label>`;
+    if(m.col==="B")return `<div class="field">${lab}<select data-col="B">${['<option value="">— 请选择 —</option>'].concat(gradeOptions(v.B).map(g=>`<option value="${esc(g)}"${g===v.B?" selected":""}>${esc(g)}</option>`)).join("")}</select></div>`;
+    const long=m.col==="E";
+    const dl=["C","D","F","G","H","I","J"].includes(m.col)?` list="dl${m.col}"`:"";
+    return `<div class="field ${long?"full":""}">${lab}${long?`<textarea data-col="${m.col}">${esc(v[m.col]??"")}</textarea>`:`<input type="text" data-col="${m.col}"${dl} value="${esc(v[m.col]??"")}">`}</div>`;
+  }).join("");
+  $("#edParams").innerHTML=params.map(m=>{
+    const long=["M","O","R"].includes(m.col);
+    return `<div class="field ${long?"full":""}"><label title="${esc(m.en)}">${esc(m.cn)} (${m.col})</label>${long?`<textarea data-col="${m.col}">${esc(v[m.col]??"")}</textarea>`:`<input type="text" data-col="${m.col}" value="${esc(v[m.col]??"")}">`}</div>`;
+  }).join("");
+  updateEditorChg();
+}
+function readEditorInto(){
+  for(const el of $$("#edBasic [data-col],#edParams [data-col]")){
+    const k=el.dataset.col,v=el.value;
+    if(norm(v)!=="")editing.vals[k]=v;else delete editing.vals[k];
+  }
+}
+function updateEditorChg(){
+  readEditorInto();
+  const n=changedCount(editing);
+  $("#edChg").textContent=n?`相对库中原值已修改 ${n} 处`:"与库中原值一致";
+  $("#edChg").style.color=n?"var(--warn)":"var(--muted)";
+  $("#btnRestoreSrc").disabled=!n;
+  $("#drawerChg").classList.toggle("hidden",!n);
+}
+function openEditor(id){
+  const r=records.find(x=>x.id===id);if(!r)return;
+  editing=JSON.parse(JSON.stringify(r));editing.vals=editing.vals||{};editing.src=editing.src||{...editing.vals};
+  selectedId=id;renderTable();
+  $("#drawer").style.display="flex";$("#drawerMask").style.display="block";
+  fillEditor();
+}
+function closeEditor(){$("#drawer").style.display="none";$("#drawerMask").style.display="none";editing=null;}
+function saveEditor(){
+  if(!editing)return;
+  updateEditorChg();
+  pushHistory();
+  const idx=records.findIndex(r=>r.id===editing.id);
+  if(idx>=0)records[idx]=editing;
+  saveRecords();renderTable();closeEditor();
+  const n=changedCount({vals:records[idx].vals,src:records[idx].src});
+  toast(n?`已保存修改（手动改 ${n} 处）`:"已保存");
+}
+
+/* ==================== 7. 导出 ==================== */
+function csvCell(v){v=v==null?"":String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
+function downloadBlob(blob,filename){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1200);}
+function exportCsv(){
+  if(!LIB){toast("请先加载选型库模板");return;}
+  if(!records.length){toast("管道等级表为空，请先从左侧添加候选行");return;}
+  const meta=LIB.colMeta;
+  /* 表头带列字母（如“管道等级（B）”）：同名列（标准 STAND / 备注 NOTE 等出现多次）也能一一对回原列 */
+  const lines=[meta.map(m=>csvCell(m.cn+"（"+m.col+"）")).join(",")];
+  for(const r of records)lines.push(meta.map(m=>csvCell(r.vals?.[m.col]||"")).join(","));
+  const fn=exportBaseName()+".csv";
+  downloadBlob(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}),fn);
+  toast("已导出 CSV："+fn);
+}
+/* ===== CSV 导入 ===== */
+function decodeCsvBuffer(buf){
+  let text="";
+  try{text=new TextDecoder("utf-8").decode(buf);}catch(e){}
+  if(text.charCodeAt(0)===0xFEFF)text=text.slice(1);
+  if(text.includes("\uFFFD")){
+    try{const g=new TextDecoder("gbk").decode(buf);if(g&&!g.includes("\uFFFD"))text=g.charCodeAt(0)===0xFEFF?g.slice(1):g;}catch(e){}
+  }
+  return text;
+}
+function parseCsv(text){
+  const rows=[];let row=[],cell="",inQ=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(inQ){
+      if(ch==='"'){if(text[i+1]==='"'){cell+='"';i++;}else inQ=false;}
+      else cell+=ch;
+    }else if(ch==='"')inQ=true;
+    else if(ch===","){row.push(cell);cell="";}
+    else if(ch==="\r"){if(text[i+1]==="\n")i++;row.push(cell);cell="";rows.push(row);row=[];}
+    else if(ch==="\n"){row.push(cell);cell="";rows.push(row);row=[];}
+    else cell+=ch;
+  }
+  if(cell!==""||row.length){row.push(cell);rows.push(row);}
+  return rows;
+}
+function csvHeaderToCol(h,meta,used){
+  const raw=norm(h);if(!raw)return null;
+  const free=c=>!used||!used.has(c);
+  const suf=(raw.match(/[（(]\s*([A-Za-z]{1,2})\s*[)）]\s*$/)||[])[1];
+  if(suf&&meta.some(m=>m.col===suf.toUpperCase()))return suf.toUpperCase();
+  if(/^[A-Za-z]{1,2}$/.test(raw)&&meta.some(m=>m.col===raw.toUpperCase()))return raw.toUpperCase();
+  const noSuf=raw.replace(/\s*[（(][^()（）]*[)）]\s*$/,"").trim();
+  /* 同名表头（如多个“标准 STAND”“备注 NOTE”）按出现顺序依次占用尚未使用的列，避免全挤到第一列 */
+  let cand=meta.filter(x=>x.cn===raw||x.cn===noSuf);
+  if(cand.length)return (cand.find(x=>free(x.col))||cand[0]).col;
+  cand=meta.filter(x=>x.en&&x.en.toLowerCase()===raw.toLowerCase());
+  if(cand.length)return (cand.find(x=>free(x.col))||cand[0]).col;
+  return null;
+}
+function mapCsvHeader(header,meta){
+  const cols=[];const unknown=[];let matched=0;const used=new Set();
+  header.forEach((h,i)=>{
+    const c=csvHeaderToCol(h,meta,used);
+    cols.push(c);
+    if(c){matched++;used.add(c);}else if(norm(h))unknown.push(norm(h));
+  });
+  return {cols,matched,unknown};
+}
+/* 在当前选型库中反查某一行登记对应的库中原行：
+   1) 整行完全一致 → 未手改；2) 用 物料代码(C)+介质名称(D) / C / D 逐级缩小候选池，
+   取与当前行一致列数最多的库行（且不能同分并列、至少一半列一致），手改过的格子即相对该行比较。 */
+function findLibSourceRow(vals,lib){
+  lib=lib||LIB;
+  if(!lib||!lib.indexRows||!lib.indexRows.length||!lib.colMeta)return null;
+  const cols=lib.colMeta.map(m=>m.col).filter(c=>c!=="A");
+  if(!cols.length)return null;
+  const K=c=>norm(vals[c]??"");
+  const same=(r,c)=>norm(r.vals?.[c]??"")===K(c);
+  /* 1) 整行一致 */
+  outer:for(const r of lib.indexRows){
+    for(const c of cols){if(!same(r,c))continue outer;}
+    return r.vals;
+  }
+  /* 2) 候选池逐级放宽后按一致列数打分 */
+  const score=r=>{let s=0;for(const c of cols)if(K(c)!==""&&same(r,c))s++;return s;};
+  const kc=K("C"),kd=K("D");
+  const pools=[];
+  if(kc&&kd)pools.push(lib.indexRows.filter(r=>norm(r.vals?.C??"")===kc&&norm(r.vals?.D??"")===kd));
+  if(kc)pools.push(lib.indexRows.filter(r=>norm(r.vals?.C??"")===kc));
+  if(kd)pools.push(lib.indexRows.filter(r=>norm(r.vals?.D??"")===kd));
+  pools.push(lib.indexRows);
+  const minScore=Math.max(3,Math.ceil(cols.length/2));
+  for(const pool of pools){
+    if(!pool.length)continue;
+    let best=null,bs=-1,tie=0;
+    for(const r of pool){const s=score(r);if(s>bs){bs=s;best=r;tie=0;}else if(s===bs)tie++;}
+    if(best&&!tie&&bs>=minScore)return best.vals;
+  }
+  return null;
+}
+function libRowForVals(vals){return findLibSourceRow(vals,LIB);}
+async function importCsvFile(file){
+  if(!LIB){toast("请先加载选型库模板后再导入 CSV");return;}
+  try{
+    const buf=await file.arrayBuffer();
+    const text=decodeCsvBuffer(buf);
+    if(!text.trim()){toast("CSV 文件为空");return;}
+    const meta=LIB.colMeta;
+    const rawRows=parseCsv(text).filter(r=>r.some(c=>norm(c)!==""));
+    if(!rawRows.length){toast("CSV 中没有可读取的数据行");return;}
+    const head=rawRows[0];
+    const map=mapCsvHeader(head,meta);
+    let cols,dataRows,headerUsed=false;
+    if(map.matched>0){
+      headerUsed=true;cols=map.cols;dataRows=rawRows.slice(1);
+    }else{
+      cols=head.map((_,i)=>i<meta.length?meta[i].col:null);
+      dataRows=rawRows;
+    }
+    const rows=[];
+    for(const r of dataRows){
+      const vals={};
+      for(let i=0;i<r.length&&i<cols.length;i++){
+        const c=cols[i];if(!c||c==="A")continue;
+        const v=norm(r[i]);if(v)vals[c]=v;
+      }
+      if(Object.keys(vals).length)rows.push(vals);
+    }
+    if(!rows.length){toast("CSV 中没有可导入的数据行");return;}
+    /* 文件名符合「项目号_项目名称_管道等级表_R版本_8位日期」时同步识别项目信息 */
+    const fm=parseMetaFromFileName(file.name);
+    const desc=headerUsed
+      ?`按中文表头匹配到 ${map.matched} 列${map.unknown.length?`（忽略 ${map.unknown.length} 个未识别列：${map.unknown.slice(0,5).map(x=>short(x,10)).join("、")}${map.unknown.length>5?"…":""}）`:""}`
+      :`未识别到列名表头，按 A–${meta[Math.min(head.length,meta.length)-1]?.col||"AI"} 列位置对应`;
+    askImportRows({
+      title:"导入 CSV",source:"CSV",
+      lead:`文件「${file.name}」解析出 ${rows.length} 行数据。`,
+      desc,meta:fm,metaFrom:"文件名",
+      rows:rows.map(v=>({vals:v}))
+    });
+  }catch(e){toast("CSV 导入失败："+((e&&e.message)||"未知错误"));}
+}
+/* ===== 统一导入落库：CSV 导入 与「导入 Excel」(本页导出的结果表) 共用同一套逻辑 =====
+   解析 → 与选型库原表逐格对比标 * → 弹窗选「覆盖导入 / 追加到末尾 / 取消」→ 自动留快照 → 落库 + 项目信息 → 提示 */
+function normalizeImportRow(item,lib){
+  const vals={...item.vals};
+  let src;
+  if(item.src&&typeof item.src==="object")src={...item.src};
+  else{const base=findLibSourceRow(vals,lib||LIB);src=base?{...base}:{...vals};}
+  return {id:uid(),vals,src};
+}
+function importRows(rows,mode,opts){
+  opts=opts||{};
+  if(!LIB)return;
+  const label=opts.source||"导入";
+  const snap=createAutoSnapshot(`导入 ${label} 前`,true);
+  pushHistory();
+  const added=rows.map(it=>normalizeImportRow(it,opts.lib||LIB));
+  if(mode==="overwrite"){records=added;selectedId=null;sortState={col:"",dir:0};$("#tblSearch").value="";}
+  else records=records.concat(added);
+  records.forEach((r,i)=>{r.vals.A=String(i+1);});
+  let mstr="";
+  if(opts.meta){applyProjMeta(opts.meta);mstr=[projMeta.no,projMeta.name,"R"+(projMeta.ver||"1")].filter(Boolean).join(" / ");}
+  saveRecords();renderTable();renderArchiveList();
+  const modInfo=countModifiedCells(added);
+  const modTxt=modInfo.lines?`（其中 ${modInfo.lines} 行共 ${modInfo.cells} 处与库中原表不同，已标 *）`:"";
+  const metaTxt=mstr?` · 项目 ${mstr}`:"";
+  toast(mode==="overwrite"?`已从 ${label} 覆盖导入 ${added.length} 行${modTxt}${metaTxt}${snap?"，导入前已自动留快照":""}`:`已从 ${label} 追加 ${added.length} 行${modTxt}${metaTxt}，当前共 ${records.length} 行`);
+}
+function askImportRows(opts){
+  /* opts: {title, source, lead, desc, meta, metaFrom, rows, lib, compareNote, onCancel, onPick} */
+  const label=opts.source||"导入";
+  const m=opts.meta||null;
+  const hasMeta=!!(m&&(m.no||m.name||m.ver));
+  const metaLine=hasMeta?`\n已从${opts.metaFrom||"文件名"}识别项目信息：${[m.no,m.name,"R"+(m.ver||"1")].filter(Boolean).join(" / ")}。`:"";
+  const pick=mode=>{
+    if(opts.onPick)return opts.onPick(mode);
+    importRows(opts.rows,mode,{source:label,meta:m,lib:opts.lib});
+  };
+  showChoiceModal(opts.title||`导入 ${label}`,
+    `${opts.lead}\n${opts.desc}。${metaLine}\n\n覆盖：替换当前管道等级表（${records.length} 行）；\n追加：保留现有登记行，把 ${label} 行追加到末尾。\n导入后会与选型库原表逐格对比${opts.compareNote||""}，改过的格子自动标 *。\n导入前会自动留一份当前状态快照，可用 Ctrl+Z 撤销。`,
+    [
+      {label:"覆盖导入",cls:"primary",onClick:()=>pick("overwrite")},
+      {label:"追加到末尾",cls:"",onClick:()=>pick("append")},
+      {label:"取消",cls:"",onClick:()=>{if(opts.onCancel)opts.onCancel();}}
+    ]);
+}
+function xmlEsc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function stripCtl(s){return String(s??"").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"");}
+/* 从模板 styles.xml 中挑选「四边细边框 + 居中」的单元格样式，供导出登记行复用（保持原表边框） */
+function pickBorderCellStyle(stylesXml,preferred){
+  if(!stylesXml)return null;
+  const bm=stylesXml.match(/<borders\b[^>]*>([\s\S]*?)<\/borders>/);
+  const xm=stylesXml.match(/<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/);
+  if(!bm||!xm)return null;
+  const borders=bm[1].match(/<border\b[^>]*\/>|<border\b[^>]*>[\s\S]*?<\/border>/g)||[];
+  const full=new Map();
+  borders.forEach((b,i)=>{
+    const side=n=>{const m=b.match(new RegExp("<"+n+"\\b[^>]*>"));return m&&/\bstyle="([^"]+)"/.test(m[0]);};
+    if(side("left")&&side("right")&&side("top")&&side("bottom")){
+      const thin=/style="thin"/.test(b)?1:0;
+      full.set(i,thin);
+    }
+  });
+  if(!full.size)return null;
+  const fm=stylesXml.match(/<fonts\b[^>]*>([\s\S]*?)<\/fonts>/);
+  const boldFonts=new Set();
+  if(fm)(fm[1].match(/<font\b[^>]*\/>|<font\b[^>]*>[\s\S]*?<\/font>/g)||[]).forEach((f,i)=>{if(/<b\b/.test(f))boldFonts.add(i);});
+  const xfs=xm[1].match(/<xf\b[^>]*\/>|<xf\b[^>]*>[\s\S]*?<\/xf>/g)||[];
+  const cand=[];
+  xfs.forEach((x,i)=>{
+    const bid=Number((x.match(/\bborderId="(\d+)"/)||[])[1]);
+    if(!full.has(bid))return;
+    const fid=Number((x.match(/\bfontId="(\d+)"/)||[])[1]||0);
+    const cH=/horizontal="center"/.test(x),cV=/vertical="center"/.test(x),wrap=/wrapText="(?:1|true)"/.test(x),lft=/horizontal="left"/.test(x);
+    let sc=(full.get(bid)?2:0)+(cH?3:0)+(cV?1:0)+(wrap?1:0)-(lft?3:0);
+    if(!cH&&!cV)sc-=2;
+    if(preferred&&preferred.has(i))sc+=8;
+    cand.push({i,sc,bold:boldFonts.has(fid)});
+  });
+  if(!cand.length)return null;
+  const plain=cand.filter(c=>!c.bold),bold=cand.filter(c=>c.bold);
+  const pickBest=list=>list.slice().sort((a,b)=>b.sc-a.sc)[0];
+  const base=(pickBest(plain.length?plain:cand)||{}).i;
+  const bd=bold.length?pickBest(bold).i:base;
+  if(base===undefined)return null;
+  return {base,bold:bd};
+}
+/* 把原《等级索引表》工作表裁剪为只含登记行 */
+function buildProcessedIndexXml(lib,origXml,recs,stylesXml){
+  const dataStart=lib.dataStartRow1;
+  /* 统计原模板数据行实际用到的样式编号，优先沿用（保持字体/字号一致） */
+  const usedStyles=new Set();
+  origXml.replace(/<row r="(\d+)"[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g,(m,n,body)=>{
+    if(parseInt(n,10)>=dataStart&&body){const re=/<c\b[^>]*\bs="(\d+)"/g;let mm;while((mm=re.exec(body)))usedStyles.add(Number(mm[1]));}
+    return m;
+  });
+  const st=pickBorderCellStyle(stylesXml,usedStyles);
+  /* 沿用原模板数据行的行高/行样式（不沿用 r 属性） */
+  let rowAttrs="";
+  const r0=new RegExp('<row r="'+dataStart+'"(\\s[^>]*?)?/?>').exec(origXml);
+  if(r0&&r0[1])rowAttrs=r0[1].replace(/\s*\/$/,"");
+  /* 相邻且相同的管道等级 (B) 合并单元格；被合并行只保留带边框的空 B 格 */
+  const bMerges=[],bMergeSkip=new Set();
+  for(let i=0;i<recs.length;){
+    const g=stripCtl(recs[i].vals?.B??"");
+    if(g===""){i++;continue;}
+    let j=i+1;
+    while(j<recs.length&&stripCtl(recs[j].vals?.B??"")===g)j++;
+    if(j-i>1){
+      bMerges.push(`<mergeCell ref="B${dataStart+i}:B${dataStart+j-1}"/>`);
+      for(let k=i+1;k<j;k++)bMergeSkip.add(dataStart+k);
+    }
+    i=j;
+  }
+  let xml=origXml;
+  xml=xml.replace(/<row r="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g,(m,n)=>parseInt(n,10)>=dataStart?"":m);
+  xml=xml.replace(/<mergeCells([^>]*)>[\s\S]*?<\/mergeCells>/g,block=>{
+    const kept=[];const re=/<mergeCell ref="([A-Z]+\d+):([A-Z]+\d+)"\s*\/>/g;let mm;
+    while((mm=re.exec(block))){
+      const endRow=parseInt((mm[2].match(/\d+/)||[0])[0],10);
+      if(endRow<dataStart)kept.push(`<mergeCell ref="${mm[1]}:${mm[2]}"/>`);
+    }
+    bMerges.forEach(x=>kept.push(x));
+    return kept.length?`<mergeCells count="${kept.length}">${kept.join("")}</mergeCells>`:"";
+  }).replace(/<mergeCells[^>]*\/>/g,"");
+  xml=xml.replace(/<autoFilter[^>]*\/>/g,"").replace(/<autoFilter[^>]*>[\s\S]*?<\/autoFilter>/g,"");
+  const letters=lib.colMeta.map(m=>m.col);
+  let rowsXml="",maxRow=dataStart-1;
+  recs.forEach((rec,i)=>{
+    const r=dataStart+i;maxRow=r;const v=rec.vals||{};const skipB=bMergeSkip.has(r);
+    let cells="";
+    for(const c of letters){
+      const val=(c==="B"&&skipB)?"":stripCtl(v[c]??"");
+      const sAttr=st?` s="${c==="B"?st.bold:st.base}"`:"";
+      if(val===""){if(st)cells+=`<c r="${c}${r}"${sAttr}/>`;continue;}
+      cells+=`<c r="${c}${r}"${sAttr} t="inlineStr"><is><t xml:space="preserve">${xmlEsc(val)}</t></is></c>`;
+    }
+    rowsXml+=`<row r="${r}"${rowAttrs}>${cells}</row>`;
+  });
+  const mergeXml=bMerges.length&&!/<mergeCells\b/.test(xml)?`<mergeCells count="${bMerges.length}">${bMerges.join("")}</mergeCells>`:"";
+  xml=xml.replace("</sheetData>",rowsXml+"</sheetData>"+mergeXml);
+  const lastCol=letters.length?letters[letters.length-1]:"AI";
+  xml=xml.replace(/<dimension ref="[^"]*"\s*\/>/,`<dimension ref="A1:${lastCol}${Math.max(maxRow,1)}"/>`);
+  return xml;
+}
+/* 压缩 ZIP（deflate-raw，失败回退 store） */
+async function zipBuild(entries){
+  const enc=new TextEncoder(),chunks=[],central=[];let offset=0;
+  const u16=v=>[v&255,(v>>8)&255],u32=v=>[v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255];
+  for(const [name,data] of entries){
+    const nb=enc.encode(name),crc=crc32(data),un=Uint8Array.from(data);let comp=un,method=0;
+    try{
+      if(un.length>64){const c=new Uint8Array(await new Response(new Blob([un]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());if(c.length<un.length){comp=c;method=8;}}
+    }catch(e){}
+    const lh=new Uint8Array(30+nb.length);
+    lh.set(u32(0x04034b50),0);lh.set(u16(20),4);lh.set(u16(0),6);lh.set(u16(method),8);lh.set(u16(0),10);lh.set(u16(0x5D9E),12);
+    lh.set(u32(crc),14);lh.set(u32(comp.length),18);lh.set(u32(un.length),22);lh.set(u16(nb.length),26);lh.set(nb,30);
+    chunks.push(lh,comp);
+    const cd=new Uint8Array(46+nb.length);
+    cd.set(u32(0x02014b50),0);cd.set(u16(20),4);cd.set(u16(20),6);cd.set(u16(0),8);cd.set(u16(method),10);cd.set(u16(0),12);cd.set(u16(0x5D9E),14);
+    cd.set(u32(crc),16);cd.set(u32(comp.length),20);cd.set(u32(un.length),24);cd.set(u16(nb.length),28);cd.set(u32(offset),42);cd.set(nb,46);
+    central.push(cd);offset+=lh.length+comp.length;
+  }
+  const cdSize=central.reduce((s,c)=>s+c.length,0),eocd=new Uint8Array(22);
+  eocd.set(u32(0x06054b50),0);eocd.set(u16(central.length),8);eocd.set(u16(central.length),10);eocd.set(u32(cdSize),12);eocd.set(u32(offset),16);
+  return new Blob([...chunks,...central,eocd],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+/* 读取原 ZIP 的中央目录条目，便于按原字节搬运 */
+function zipEntries(raw){
+  const dv=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);
+  let eocd=-1;
+  for(let p=raw.length-22;p>=Math.max(0,raw.length-65557);p--){if(dv.getUint32(p,true)===0x06054b50){eocd=p;break;}}
+  if(eocd<0)throw new Error("模板不是有效的 xlsx（ZIP）文件");
+  const count=dv.getUint16(eocd+10,true),cdOff=dv.getUint32(eocd+16,true),dec=new TextDecoder("utf-8");
+  const out=[];let off=cdOff;
+  for(let i=0;i<count;i++){
+    if(dv.getUint32(off,true)!==0x02014b50)break;
+    const nlen=dv.getUint16(off+28,true),elen=dv.getUint16(off+30,true),clen=dv.getUint16(off+32,true);
+    out.push({name:dec.decode(raw.subarray(off+46,off+46+nlen)),
+      flags:dv.getUint16(off+8,true),method:dv.getUint16(off+10,true),
+      time:dv.getUint16(off+12,true),date:dv.getUint16(off+14,true),
+      crc:dv.getUint32(off+16,true),csize:dv.getUint32(off+20,true),
+      lho:dv.getUint32(off+42,true),cdStart:off,cdLen:46+nlen+elen+clen});
+    off+=46+nlen+elen+clen;
+  }
+  return out;
+}
+/* 以模板 ZIP 为底：只替换/移除指定条目，其余条目原样搬运（保留原始压缩流与属性） */
+async function zipRewrite(raw,{remove,replace}){
+  const entries=zipEntries(raw),enc=new TextEncoder();
+  const chunks=[],central=[];let offset=0;
+  const u16=v=>[v&255,(v>>8)&255],u32=v=>[v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255];
+  for(const e of entries){
+    if(remove&&remove.has(e.name))continue;
+    const rep=replace?replace[e.name]:undefined;
+    if(rep!==undefined){
+      const un=typeof rep==="string"?enc.encode(rep):rep;
+      let comp=un,method=0;
+      try{
+        if(un.length>64){const c=new Uint8Array(await new Response(new Blob([un]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());if(c.length<un.length){comp=c;method=8;}}
+      }catch(err){}
+      const nb=enc.encode(e.name),crc=crc32(un);
+      const lh=new Uint8Array(30+nb.length);
+      lh.set(u32(0x04034b50),0);lh.set(u16(20),4);lh.set(u16(e.flags|0x800),6);lh.set(u16(method),8);
+      lh.set(u16(e.time),10);lh.set(u16(e.date),12);lh.set(u32(crc),14);lh.set(u32(comp.length),18);lh.set(u32(un.length),22);
+      lh.set(u16(nb.length),26);lh.set(nb,30);
+      chunks.push(lh,comp);
+      const cd=new Uint8Array(46+nb.length);
+      cd.set(u32(0x02014b50),0);cd.set(u16((3<<8)|20),4);cd.set(u16(20),6);cd.set(u16(e.flags|0x800),8);
+      cd.set(u16(method),10);cd.set(u16(e.time),12);cd.set(u16(e.date),14);cd.set(u32(crc),16);
+      cd.set(u32(comp.length),20);cd.set(u32(un.length),24);cd.set(u16(nb.length),28);
+      cd.set(u32(offset),42);cd.set(nb,46);
+      central.push(cd);offset+=lh.length+comp.length;
+      continue;
+    }
+    const dv=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);
+    const lnl=dv.getUint16(e.lho+26,true),lel=dv.getUint16(e.lho+28,true);
+    const seg=raw.subarray(e.lho,e.lho+30+lnl+lel+e.csize);
+    chunks.push(seg);
+    const cd=raw.slice(e.cdStart,e.cdStart+e.cdLen);
+    new DataView(cd.buffer,cd.byteOffset,cd.byteLength).setUint32(42,offset,true);
+    central.push(cd);offset+=seg.length;
+  }
+  const cdSize=central.reduce((s,c)=>s+c.length,0),eocd=new Uint8Array(22);
+  eocd.set(u32(0x06054b50),0);eocd.set(u16(central.length),8);eocd.set(u16(central.length),10);
+  eocd.set(u32(cdSize),12);eocd.set(u32(offset),16);
+  return new Blob([...chunks,...central,eocd],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+function exportSheetNames(){
+  const used=uniq(records.map(r=>r.vals?.B).filter(g=>g&&LIB.detailMap[g])).map(g=>LIB.detailMap[g].sheet).sort();
+  return [LIB.homeSheet,LIB.indexSheet,LIB.guideSheet,...used].filter(Boolean);
+}
+/* 读取 PNG / JPEG / GIF 的像素尺寸 */
+function imagePx(u8){
+  if(!u8||u8.length<24)return null;
+  if(u8[0]===0x89&&u8[1]===0x50&&u8[2]===0x4E&&u8[3]===0x47){const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);return {w:dv.getUint32(16,false),h:dv.getUint32(20,false)};}
+  if(u8[0]===0xFF&&u8[1]===0xD8){let i=2;while(i+9<u8.length){if(u8[i]!==0xFF){i++;continue;}const m=u8[i+1];if(m>=0xC0&&m<=0xCF&&m!==0xC4&&m!==0xC8&&m!==0xCC)return {h:(u8[i+5]<<8)|u8[i+6],w:(u8[i+7]<<8)|u8[i+8]};if(m===0xD8||m===0x01||(m>=0xD0&&m<=0xD7)){i+=2;continue;}i+=2+((u8[i+2]<<8)|u8[i+3]);}return null;}
+  if(u8[0]===0x47&&u8[1]===0x49&&u8[2]===0x46)return {w:u8[6]|(u8[7]<<8),h:u8[8]|(u8[9]<<8)};
+  return null;
+}
+function resolvePart(baseDir,target){
+  if(/^[a-zA-Z]+:/.test(target))return null;
+  const seg=target.startsWith("/")?[]:baseDir.split("/").filter(Boolean);
+  for(const p of target.replace(/^\/+/,"").split("/")){if(p==="..")seg.pop();else if(p&&p!==".")seg.push(p);}
+  return seg.join("/");
+}
+/* 把被存成缩略尺寸的大图恢复为原图像素 1:1（96dpi）：仅修复显示宽度不足原图 1/4 且原图宽度 ≥ 800px 的图 */
+function fixSheetDrawings(files,sheetPath){
+  const dir=sheetPath.slice(0,sheetPath.lastIndexOf("/")),base=sheetPath.slice(sheetPath.lastIndexOf("/")+1);
+  const relBytes=files[dir+"/_rels/"+base+".rels"];if(!relBytes)return [];
+  const relXml=new TextDecoder("utf-8").decode(relBytes),rels={};
+  relXml.replace(/<Relationship\b[^>]*\/>/g,m=>{const id=(m.match(/\bId="([^"]*)"/)||[])[1],t=(m.match(/\bTarget="([^"]*)"/)||[])[1],ty=(m.match(/\bType="([^"]*)"/)||[])[1]||"";if(id&&t)rels[id]={target:t,type:ty};return m;});
+  const out=[];
+  for(const r of Object.values(rels)){
+    if(!/\/drawing$/.test(r.type))continue;
+    const dPath=resolvePart(dir,r.target);if(!dPath||!files[dPath])continue;
+    const dDir=dPath.slice(0,dPath.lastIndexOf("/")),dBase=dPath.slice(dPath.lastIndexOf("/")+1);
+    const dRelsBytes=files[dDir+"/_rels/"+dBase+".rels"];if(!dRelsBytes)continue;
+    const dRels={};(new TextDecoder("utf-8").decode(dRelsBytes)).replace(/<Relationship\b[^>]*\/>/g,m=>{const id=(m.match(/\bId="([^"]*)"/)||[])[1],t=(m.match(/\bTarget="([^"]*)"/)||[])[1];if(id&&t)dRels[id]=resolvePart(dDir,t);return m;});
+    let xml=new TextDecoder("utf-8").decode(files[dPath]),changed=false;
+    xml=xml.replace(/<xdr:oneCellAnchor>[\s\S]*?<\/xdr:oneCellAnchor>/g,block=>{
+      const emb=(block.match(/<a:blip[^>]*\br:embed="([^"]+)"/)||[])[1];
+      const extM=block.match(/<xdr:ext\s+cx="(\d+)"\s+cy="(\d+)"\s*\/>/);
+      if(!emb||!extM||!dRels[emb]||!files[dRels[emb]])return block;
+      const px=imagePx(files[dRels[emb]]);if(!px||!px.w||!px.h)return block;
+      const cx=Number(extM[1]),pxW=px.w*9525;
+      if(px.w>=800&&cx*4<=pxW){
+        changed=true;
+        return block.replace(extM[0],`<xdr:ext cx="${pxW}" cy="${px.h*9525}"/>`).replace(/\s+r:link="[^"]*"/,"");
+      }
+      return block;
+    });
+    if(changed)out.push({path:dPath,xml});
+  }
+  return out;
+}
+/* 写入工作簿属性：标题 = 项目号_项目名称_R版本；描述内嵌 PipeGradeMeta 供导入兜底识别 */
+function buildCoreXml(origXml){
+  let xml=origXml||'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"></cp:coreProperties>';
+  xml=xml.replace(/<dc:title>[\s\S]*?<\/dc:title>/g,"").replace(/<dc:description>[\s\S]*?<\/dc:description>/g,"").replace(/<dc:creator>[\s\S]*?<\/dc:creator>/g,"");
+  const now=new Date().toISOString().replace(/\.\d+Z$/,"Z");
+  const ver=projMeta.ver||"1";
+  const title=[projMeta.no,projMeta.name,"R"+ver].filter(Boolean).join("_")||DOC_TITLE;
+  /* 逐行记录被手改格子的库中原值，导入回来时据此恢复红色 * */
+  const mods=records.map(r=>{
+    const v=r.vals||{},src=r.src||{},o={};
+    for(const c of SIG_COLS){
+      if(c==="A")continue;
+      const a=norm(v[c]??""),b=norm(src[c]??"");
+      if(a!==b)o[c]=b;
+    }
+    return o;
+  });
+  const payload="PipeGradeMeta:"+JSON.stringify({no:projMeta.no,name:projMeta.name,ver,mods});
+  xml=xml.replace(/<dcterms:modified[^>]*>[\s\S]*?<\/dcterms:modified>/,'<dcterms:modified xsi:type="dcterms:W3CDTF">'+now+"</dcterms:modified>");
+  xml=xml.replace("</cp:coreProperties>","<dc:title>"+xmlEsc(title)+"</dc:title><dc:creator>管道等级表</dc:creator><dc:description>"+xmlEsc(payload)+"</dc:description></cp:coreProperties>");
+  return xml;
+}
+async function exportXlsx(){
+  if(!LIB){toast("请先加载选型库模板");return;}
+  if(!RAW){toast("缺少原始模板数据，请重新导入选型库后再导出");return;}
+  try{
+    const parsed=await parseXlsx(RAW.buffer.slice(RAW.byteOffset,RAW.byteOffset+RAW.byteLength));
+    const files=parsed.files,defs=parsed.defs;
+    const keptNames=exportSheetNames();
+    const keptDefs=defs.filter(d=>keptNames.includes(d.name));
+    const keptPaths=new Set(keptDefs.map(d=>d.path));
+    const idxDef=keptDefs.find(d=>d.name===LIB.indexSheet);
+    const idxXml=buildProcessedIndexXml(LIB,new TextDecoder("utf-8").decode(files[idxDef.path]),records,
+      files["xl/styles.xml"]?new TextDecoder("utf-8").decode(files["xl/styles.xml"]):"");
+    const wbPath="xl/workbook.xml",wbXml=new TextDecoder("utf-8").decode(files[wbPath]);
+    const newWb=wbXml.replace(/<sheet\b[^>]*\/>/g,m=>{const nm=unesc((m.match(/\bname="([^"]*)"/)||[])[1]||"");return keptNames.includes(nm)?m:"";});
+    const relsPath="xl/_rels/workbook.xml.rels",relsXml=new TextDecoder("utf-8").decode(files[relsPath]);
+    const droppedPaths=new Set(defs.filter(d=>!keptPaths.has(d.path)).map(d=>d.path));
+    const newRels=relsXml.replace(/<Relationship\b[^>]*\/>/g,m=>{
+      const tgt=(m.match(/\bTarget="([^"]*)"/)||[])[1]||"";let p=tgt.replace(/^\/+/,"");if(!p.startsWith("xl/"))p="xl/"+p;
+      if(/worksheets\//.test(p)&&droppedPaths.has(p))return "";
+      return m;
+    });
+    const ctPath="[Content_Types].xml",ctXml=new TextDecoder("utf-8").decode(files[ctPath]);
+    const newCt=ctXml.replace(/<Override\b[^>]*\/>/g,m=>{
+      const part=(m.match(/\bPartName="([^"]*)"/)||[])[1]||"";const p=part.replace(/^\/+/,"");
+      if(/^xl\/worksheets\/sheet[^/]+\.xml$/.test(p)&&droppedPaths.has(p))return "";
+      return m;
+    });
+    const remove=new Set(droppedPaths);
+    for(const path of Object.keys(files)){
+      if(/^xl\/worksheets\/_rels\/sheet[^/]+\.xml\.rels$/.test(path)){
+        const basePath="xl/worksheets/"+path.split("/").pop().replace(/\.rels$/,"");
+        if(droppedPaths.has(basePath))remove.add(path);
+      }
+    }
+    const replace={[wbPath]:newWb,[relsPath]:newRels,[ctPath]:newCt,[idxDef.path]:idxXml};
+    const corePath="docProps/core.xml";
+    if(files[corePath])replace[corePath]=buildCoreXml(new TextDecoder("utf-8").decode(files[corePath]));
+    let fixedImgs=0;
+    for(const d of keptDefs){
+      for(const dr of fixSheetDrawings(files,d.path)){replace[dr.path]=dr.xml;fixedImgs++;}
+    }
+    const blob=await zipRewrite(RAW,{remove,replace});
+    const fn=exportBaseName()+".xlsx";
+    downloadBlob(blob,fn);
+    toast(`已导出：${fn}（${keptDefs.length} 个工作表${fixedImgs?"，含原图像素恢复 "+fixedImgs+" 张说明图":""}）`);
+  }catch(e){
+    console.error(e);toast("导出失败："+e.message);
+  }
+}
+
+/* ==================== 8. 事件与初始化 ==================== */
+function showWorkspace(){
+  updateTplStatus();
+  if(LIB){
+    MAT_OPTS=materialOptions();
+    initDatalists();
+    syncPickerInputs();
+    renderFilters();
+  }else renderCandList([]);
+  renderTable();
+}
+function setParseProgress(p,msg){
+  const box=$("#parseInline");
+  if(p==null){box.style.display="none";return;}
+  box.style.display="flex";$("#parseInlineText").textContent=msg||"解析中…";$("#parseInlineBar").style.width=Math.round(p)+"%";
+}
+/* 统一导入入口：按文件类型分发 —— .csv 走登记行导入；.xlsx/.xlsm 自动区分原版模板与本页导出的结果表 */
+function importAnyFile(f){
+  if(!f)return;
+  const name=String(f.name||"").toLowerCase();
+  const hasExt=/\.[a-z0-9]+$/.test(name);
+  const type=String(f.type||"").toLowerCase();
+  if(/\.csv$/.test(name)||(!hasExt&&/csv/.test(type))){importCsvFile(f);return;}
+  if(/\.(xlsx|xlsm)$/.test(name)||(!hasExt&&/sheet|excel/.test(type))){handleImport(f);return;}
+  if(/\.xls$/.test(name)){toast("旧版 .xls 不支持直接导入，请先在 Excel 里另存为 .xlsx");return;}
+  toast("仅支持导入 .xlsx / .xlsm / .csv 文件");
+}
+async function handleImport(file){
+  if(!file)return;
+  setParseProgress(5,"读取文件…");
+  try{
+    const ab=await file.arrayBuffer();
+    /* 先只读 docProps/core.xml：判断是否为本工具导出的《管道等级表》（含 PipeGradeMeta，或文件名带项目信息） */
+    const core=await unzip(ab,n=>n==="docProps/core.xml");
+    const marker=readMetaFromWorkbook(core);
+    const nameMeta=parseMetaFromFileName(file.name);
+    /* 导出的结果表：只解析《等级索引表》立刻弹窗（不碰图片与其他等级分表） */
+    if(marker||nameMeta){
+      setParseProgress(30,"读取《等级索引表》…");
+      const light=await parseXlsxIndexOnly(ab);
+      const meta=nameMeta||marker;
+      const metaFrom=nameMeta?"文件名":"Excel 内嵌属性";
+      const hadLib=!!LIB;
+      const nRows=light.lib.indexRows.length;
+      setParseProgress(null);
+      if(hadLib){
+        /* 已有完整选型库：用现有库逐格对比标 *（旧版导出文件无内嵌 mods 也能识别手改） */
+        const rows=recordsFromExportedExcel(light.lib,marker&&marker.mods,LIB);
+        askImportRows({
+          title:"导入 Excel",source:"Excel",
+          lead:`文件「${file.name}」识别为本工具导出的《管道等级表》，解析出 ${rows.length} 行登记。`,
+          desc:"已加载完整选型库，只更新右侧表格与项目信息，不覆盖选型库",
+          meta,metaFrom,
+          compareNote:"（导出文件内嵌的手改记录会直接恢复）",
+          rows,lib:LIB
+        });
+        return;
+      }
+      /* 未加载完整选型库：先弹窗，确认后再完整解析工作簿构建候选库（含等级分表） */
+      askImportRows({
+        title:"导入 Excel",source:"Excel",
+        lead:`文件「${file.name}」识别为本工具导出的《管道等级表》，解析出 ${nRows} 行登记。`,
+        desc:`当前未加载完整选型库，确认导入后再完整解析工作簿，以文件内保留的 ${nRows} 行作为候选库`,
+        meta,metaFrom,
+        compareNote:"（导出文件内嵌的手改记录会直接恢复）",
+        onPick:async mode=>{
+          setParseProgress(35,"解析完整工作簿，构建候选库…");
+          try{
+            const parsed=await parseXlsx(ab,(p,msg)=>setParseProgress(35+p*0.55,msg));
+            const newLib=buildLibrary(parsed);
+            LIB=newLib;RAW=new Uint8Array(ab);tplFileName=file.name;tplFromCache=false;
+            await cacheLibrary(LIB,RAW,file.name);
+            const rows=recordsFromExportedExcel(newLib,marker&&marker.mods,null);
+            setParseProgress(null);
+            blankSel();showWorkspace();
+            importRows(rows,mode,{source:"Excel",meta});
+          }catch(e){setParseProgress(null);toast("Excel 导入失败："+((e&&e.message)||"未知错误"));}
+        }
+      });
+      return;
+    }
+    /* 原版选型库模板：完整解析全部工作表 */
+    const raw=new Uint8Array(ab);
+    const parsed=await parseXlsx(ab,(p,msg)=>setParseProgress(p,msg));
+    setParseProgress(96,"识别《等级索引表》…");
+    LIB=buildLibrary(parsed);RAW=raw;tplFileName=file.name;tplFromCache=false;
+    const cached=await cacheLibrary(LIB,raw,file.name);
+    setParseProgress(null);selectedId=null;
+    blankSel();showWorkspace();
+    toast(`模板加载成功：${LIB.stats.rows} 行 · ${LIB.stats.materials} 种物料 · ${LIB.stats.grades} 个等级 · ${LIB.stats.details} 张分表${cached?"（已缓存）":""}`);
+  }catch(e){setParseProgress(null);toast("加载失败："+e.message);console.error(e);}
+}
+async function loadFromCache(silent){
+  const c=await loadCachedLibrary();
+  if(!c||!c.lib||!c.lib.colMeta){if(!silent)toast("本机暂无可用模板缓存，请先选择 Excel 加载");return false;}
+  LIB=c.lib;RAW=c.raw;tplFileName=c.fileName||"缓存模板";tplFromCache=true;
+  showWorkspace();
+  if(!silent)toast(`已从缓存载入 ${c.fileName||"模板"}`);
+  return true;
+}
+function showHelp(){
+  showConfirm("使用说明",
+`① 选择物料：在左侧「物料（C/D 列）」输入或点选物料值，候选列表即列出库中所有匹配的索引行。同一批搜索结果可连续勾选多项一起对比；重新输入搜索词时默认清空上次已选物料。
+② 收窄差异点：候选多于 1 条时，上方会列出候选之间取值不同的字段（等级 B、相态、温度压力、材质等），点某个取值继续筛选，直到只剩 1 条（唯一匹配）。
+③ 添加到项目：点该候选的「添加」，这一行就进入右侧「管道等级表」，序号自动编号。
+④ 找不到物料时：清空物料，改用「管道等级 (B)」或「材质 / 参数关键词」筛到合适的基础行，添加后在右侧点「编辑」手动改 C–J（C–J 与参数同属一行，强绑定）。在编辑抽屉里改管道等级 (B) 时，K–AI 会自动按原表带出该等级的等级参数（C–J 不变）。
+⑤ 导出确认：右侧检查、手改完成后点「导出 Excel」，确认导出的工作表清单；导出保留首页说明、处理过的等级索引表（只留登记行）、等级分类指南、用到的等级分表。
+
+项目信息：右侧表格上方可填「项目号 / 项目名称 / 版本号」，导出 Excel / CSV 时写进文件名（项目号_项目名称_管道等级表_R版本_8位数字日期）并写入 Excel 文件属性；再次导入该 Excel / CSV 时从文件名自动识别（文件名改过则读 Excel 内嵌信息）。
+
+导入（统一入口）：顶部「📥 导入」或把文件直接拖进页面任意位置，按文件类型自动识别：
+• .xlsx / .xlsm —— 原版《管道材料等级表》→ 加载选型库模板；本页导出的结果表 → 恢复登记行、项目信息与手改 *，不会覆盖已加载的完整选型库。导出时文件属性里内嵌了逐行手改记录，同时导入后还会与选型库原表逐格对比，所以即使是旧版导出的文件，改过的格子也会自动标回红色 *，并在提示里写明“其中 N 行共 M 处与库中原表不同”。
+• .csv —— 支持本页导出的 CSV（表头带列字母，重名列也能对上），也支持只有部分列的简表或按 A–AI 列顺序排列的无表头文件；同样与库中原表逐格对比标出手改格。
+两种文件导入流程相同：选择「覆盖导入 / 追加到末尾 / 取消」，确认后恢复/应用项目号、项目名称、版本号；导入前自动留快照，可 Ctrl+Z 撤销。
+
+清空：工具栏「🗑 清空」清空整张管道等级表，并同时清空上方的项目号 / 项目名称 / 版本号（选型库与存档不受影响），点击后需在弹窗里二次确认；清空前自动留快照，清空后可点提示条「↩ 撤回」或按 Ctrl+Z 恢复（项目信息一并恢复）。
+
+提示：已手改的格子左上角显示红色 *（仅网页标记，导出 Excel / 打印不带）；点击表头可按该列排序（再次点击切换升序/降序）；登记行每 15 秒自动暂存；按住行首「⋮⋮」可拖动调整顺序；支持 Ctrl+Z / Ctrl+Y 撤销重做；📁 存档支持搜索 / 排序 / 按管道等级分组 / 分页 / 批量导出删除 / 撤回 / 覆盖指定存档 / 自动快照；☁ 云存档可把项目信息、表格与存档同步到 GitHub，换电脑拉取恢复。`,
+  ()=>{},null,"知道了");
+}
+function bind(){
+  const fi=$("#fileInput");
+  $("#btnLoadTpl").onclick=()=>fi.click();
+  $("#btnBannerPick").onclick=()=>fi.click();
+  $("#miReloadTpl").onclick=()=>{$("#tplMenu").classList.remove("show");fi.click();};
+  fi.onchange=()=>{const f=fi.files[0];fi.value="";importAnyFile(f);};
+  const banner=$("#refBanner");
+  banner.ondragover=e=>{e.preventDefault();banner.classList.add("drop-over");};
+  banner.ondragleave=()=>banner.classList.remove("drop-over");
+  banner.ondrop=e=>{e.preventDefault();e.stopPropagation();banner.classList.remove("drop-over");importAnyFile(e.dataTransfer.files[0]);};
+  /* 页面任意位置拖入文件均可导入（原版选型库模板，或本页导出的结果表）；忽略拖动表格行等非文件拖拽 */
+  const hasFiles=e=>{try{return e.dataTransfer&&[...e.dataTransfer.types].includes("Files");}catch(err){return false;}};
+  document.addEventListener("dragover",e=>{if(hasFiles(e)){e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect="copy";}});
+  document.addEventListener("drop",e=>{
+    if(!hasFiles(e))return;
+    e.preventDefault();
+    const f=e.dataTransfer.files&&e.dataTransfer.files[0];
+    if(f)importAnyFile(f);
+  });
+  $("#tplMenuBtn").onclick=e=>{e.stopPropagation();$("#tplMenu").classList.toggle("show");};
+  document.addEventListener("click",e=>{
+    if(!e.target.closest(".menu-wrap")){$("#tplMenu").classList.remove("show");const dp=$("#dataBakPanel");if(dp)dp.classList.remove("show");}
+    if(!e.target.closest(".mat-wrap"))renderMatListHide();
+  });
+  $("#miUseCache").onclick=()=>{$("#tplMenu").classList.remove("show");loadFromCache(false);};
+  $("#miClearCache").onclick=()=>{$("#tplMenu").classList.remove("show");showConfirm("清除模板缓存","清除本机缓存的选型库？当前已加载的模板仍可使用，下次打开需重新导入 Excel。",async()=>{await clearTemplateCache();toast("模板缓存已清除");},"无","确认清除");};
+  $("#miHelp").onclick=()=>{$("#tplMenu").classList.remove("show");showHelp();};
+
+  $("#btnUndo").onclick=undo;$("#btnRedo").onclick=redo;
+  document.addEventListener("keydown",e=>{
+    if(e.key==="Escape"){
+      if($("#miniOverlay").classList.contains("show")){closeMiniModal();return;}
+      if($("#confirmMask").style.display==="flex"){$("#confirmMask").style.display="none";return;}
+      if($("#cloudMask").style.display==="flex"){$("#cloudMask").style.display="none";ghSaveConfig();}
+      if($("#modalMask2").classList.contains("show"))closeArchivePanel();
+      renderMatListHide();if($("#drawer").style.display==="flex")closeEditor();return;
+    }
+    if(!(e.ctrlKey||e.metaKey))return;
+    const tag=document.activeElement?.tagName;if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
+    if(e.key.toLowerCase()==="z"){e.preventDefault();e.shiftKey?redo():undo();}
+    else if(e.key.toLowerCase()==="y"){e.preventDefault();redo();}
+  });
+
+  /* 物料下拉（可多选一起对比） */
+  const ms=$("#matSearch");
+  const toggleMaterial=val=>{
+    const i=sel.materials.indexOf(val);
+    if(i>=0)sel.materials.splice(i,1);else sel.materials.push(val);
+    renderMatList();renderFilters();
+  };
+  ms.onfocus=()=>{if(LIB){renderMatList();}};
+  const clearMatForNewSearch=()=>{
+    if(!sel.materials.length)return false;
+    const n=sel.materials.length;
+    sel.materials=[];
+    renderFilters();
+    toast(`已开始新的搜索，清空上次所选 ${n} 项物料`);
+    return true;
+  };
+  ms.oninput=()=>{
+    clearMatForNewSearch();
+    renderMatList();
+  };
+  ms.onkeydown=e=>{
+    if(e.isComposing)return;
+    if(e.key==="Enter"){
+      /* 在当前搜索结果里选第一条未勾选的，保留搜索词便于连续多选 */
+      const items=$$("#matList .mat-item");
+      const target=items.find(it=>!sel.materials.includes(it.dataset.mat));
+      if(target){toggleMaterial(target.dataset.mat);}
+    }else if(e.key==="Backspace"&&!ms.value&&sel.materials.length){
+      sel.materials.pop();renderMatList();renderFilters();
+    }
+  };
+  $("#matList").onmousedown=e=>{
+    if(e.target.closest("[data-mclear]")){e.preventDefault();sel.materials=[];ms.value="";renderMatList();renderFilters();return;}
+    const it=e.target.closest(".mat-item");if(!it)return;
+    e.preventDefault();
+    toggleMaterial(it.dataset.mat);
+    /* 保留搜索词：同一批搜索结果里可连续勾选多项；重新输入搜索时上面会自动清空已选 */
+  };
+
+  /* 等级 / 关键词 */
+  $("#fGrade").onchange=e=>{sel.grade=e.target.value;renderFilters();};
+  $("#fKw").oninput=e=>{sel.kw=e.target.value;renderFilters();};
+
+  /* 条件移除 */
+  $("#condChips").onclick=e=>{
+    const b=e.target.closest("[data-rm]");if(!b)return;
+    const k=b.dataset.rm;
+    if(k.startsWith("m:")){sel.materials.splice(Number(k.slice(2)),1);}
+    else if(k==="grade"){sel.grade="";$("#fGrade").value="";}
+    else if(k==="kw"){sel.kw="";$("#fKw").value="";}
+    else if(k.startsWith("f:"))sel.facets.splice(Number(k.slice(2)),1);
+    renderFilters();
+  };
+  $("#btnClearSel").onclick=()=>{resetSel();};
+
+  /* 差异点 chip */
+  $("#facets").onclick=e=>{
+    const b=e.target.closest(".fchip[data-col]");if(!b)return;
+    const col=b.dataset.col,val=b.dataset.val;
+    if(col==="B"){sel.grade=val;$("#fGrade").value=val;}
+    else{
+      sel.facets=sel.facets.filter(f=>f.col!==col);
+      sel.facets.push({col,value:val});
+    }
+    renderFilters();
+  };
+
+  /* 候选列表 */
+  $("#candList").onclick=e=>{
+    const add=e.target.closest("[data-add]");
+    if(add){addCandidate(Number(add.dataset.add));return;}
+    const more=e.target.closest("[data-more]");
+    if(more){
+      const card=more.closest(".cand"),d=$("#cd_"+more.dataset.more);
+      if(d)d.classList.toggle("hidden");
+      return;
+    }
+    const card=e.target.closest(".cand");
+    if(card){const d=card.querySelector(".cand-detail");if(d&&!e.target.closest(".cand-detail"))d.classList.toggle("hidden");}
+  };
+
+  /* 项目表 */
+  $("#tblSearch").oninput=renderTable;
+  /* 项目表：点击表头按该列排序 */
+  $("#tblHead").onclick=e=>{
+    const th=e.target.closest?e.target.closest("th[data-sort]"):null;
+    if(th)sortRecordsBy(th.dataset.sort);
+  };
+  /* 项目表：按住左侧 ⋮⋮ 拖动排序 */
+  let dragId=null,dropKey="";
+  const clearDropMarks=()=>{$$("#tblBody tr").forEach(tr=>tr.classList.remove("drag-over-top","drag-over-bottom"));dropKey="";};
+  const clearDragState=()=>{dragId=null;clearDropMarks();$$("#tblBody tr.dragging").forEach(t=>t.classList.remove("dragging"));};
+  $("#tblBody").addEventListener("dragstart",e=>{
+    const h=e.target.closest?e.target.closest(".drag-h"):null;
+    if(!h)return;
+    dragId=h.dataset.drag;
+    const tr=h.closest("tr");
+    if(e.dataTransfer){
+      e.dataTransfer.effectAllowed="move";
+      try{e.dataTransfer.setData("text/plain",dragId);}catch(_){}
+      if(tr){try{e.dataTransfer.setDragImage(tr,30,16);}catch(_){}}
+    }
+    if(tr)tr.classList.add("dragging");
+  });
+  $("#tblBody").addEventListener("dragover",e=>{
+    if(!dragId)return;
+    const tr=e.target.closest?e.target.closest("tr[data-id]"):null;
+    if(!tr||tr.dataset.id===dragId){if(dropKey)clearDropMarks();return;}
+    e.preventDefault();
+    if(e.dataTransfer)e.dataTransfer.dropEffect="move";
+    const r=tr.getBoundingClientRect(),after=e.clientY>r.top+r.height/2;
+    const key=tr.dataset.id+"|"+(after?"b":"a");
+    if(key===dropKey)return;
+    clearDropMarks();
+    tr.classList.add(after?"drag-over-bottom":"drag-over-top");
+    dropKey=key;
+  });
+  $("#tblBody").addEventListener("drop",e=>{
+    if(!dragId)return;
+    const tr=e.target.closest?e.target.closest("tr[data-id]"):null;
+    if(!tr){clearDragState();return;}
+    e.preventDefault();
+    const r=tr.getBoundingClientRect(),after=e.clientY>r.top+r.height/2;
+    const id=dragId;clearDragState();
+    if(moveRecord(id,tr.dataset.id,after))toast("已调整顺序，序号已重排（Ctrl+Z 可撤销）");
+  });
+  $("#tblBody").addEventListener("dragend",clearDragState);
+  $("#tblBody").addEventListener("dragleave",e=>{if(dragId&&!$("#tblBody").contains(e.relatedTarget))clearDropMarks();});
+  $("#tblBody").onclick=e=>{
+    const ed=e.target.closest("[data-edit]");
+    if(ed){openEditor(ed.dataset.edit);return;}
+    const dl=e.target.closest("[data-del]");
+    if(dl){deleteRecord(dl.dataset.del);return;}
+    const cp=e.target.closest("[data-copy]");
+    if(cp){copyRecord(cp.dataset.copy);return;}
+    const tr=e.target.closest("tr[data-id]");if(!tr)return;
+    selectedId=tr.dataset.id;renderTable();
+  };
+  $("#tblBody").ondblclick=e=>{
+    const tr=e.target.closest("tr[data-id]");if(!tr)return;
+    if(e.target.closest("button"))return;
+    openEditor(tr.dataset.id);
+  };
+  $("#btnCopySel").onclick=()=>{if(!selectedId){toast("请先点选一行");return;}copyRecord(selectedId);};
+  $("#btnDelSel").onclick=clearAllRecords;
+
+  /* 编辑抽屉 */
+  $("#btnDrawerClose").onclick=closeEditor;
+  $("#btnCancelEdit").onclick=closeEditor;
+  $("#drawerMask").onclick=closeEditor;
+  $("#btnSaveEdit").onclick=saveEditor;
+  $("#btnRestoreSrc").onclick=()=>{
+    if(!editing||!editing.src)return;
+    const a=editing.vals.A;
+    editing.vals=JSON.parse(JSON.stringify(editing.src));editing.vals.A=a;
+    fillEditor();toast("已恢复为库中原值，记得点保存");
+  };
+  $("#drawer").addEventListener("input",e=>{
+    if(!editing)return;
+    if(!(e.target.closest("#edBasic")||e.target.closest("#edParams")))return;
+    updateEditorChg();
+  });
+  $("#drawer").addEventListener("change",e=>{
+    if(!editing)return;
+    if(e.target.matches('select[data-col="B"]')){
+      /* 手改管道等级：按原表带出新等级的 K–AI，C–J 保持不变 */
+      editing.vals.B=e.target.value;
+      const res=applyGradeParams(editing.vals.B);
+      fillEditor();
+      if(res.ok)toast(`已按原表带出等级「${editing.vals.B}」的 K–AI 参数（${res.count} 项）`);
+      else toast(editing.vals.B?`原表中没有等级「${editing.vals.B}」的行，K–AI 未改动`:"已清空管道等级，K–AI 未改动");
+      return;
+    }
+    if(e.target.closest("#edBasic")||e.target.closest("#edParams"))updateEditorChg();
+  });
+
+  /* 导出 / 打印 */
+  $("#btnXlsx").onclick=()=>{
+    if(!LIB){toast("请先加载选型库模板");return;}
+    if(!records.length){toast("管道等级表为空，请先从左侧添加候选行");return;}
+    const sheets=exportSheetNames();
+    showConfirm("确认导出 Excel",
+      `将导出 ${records.length} 行登记内容，生成以下工作表：\n${sheets.map((s,i)=>`${i+1}. ${s}`).join("\n")}\n\n确认后用当前登记行替换《${LIB.indexSheet}》数据区（表头、注释与版式保留，未用到的等级分表删除）。`,
+      ()=>{exportXlsx();},"返回修改","确认导出");
+  };
+  $("#btnCsv").onclick=exportCsv;
+  $("#btnImport").onclick=()=>fi.click();
+  ["pmNo","pmName","pmVer"].forEach(id=>{const el=$("#"+id);if(el)el.addEventListener("input",readProjMetaInputs);});
+
+  /* 存档（照搬 EquipmentList 存档系统）/ 云存档 / 整机备份 */
+  const openCloudPanel=()=>{$("#cloudMask").style.display="flex";ghLoadConfig();};
+  $("#btnArchive").onclick=showArchivePanel;
+  $("#btnArchClose").onclick=closeArchivePanel;
+  $("#btnArchiveCloud").onclick=()=>{closeArchivePanel();openCloudPanel();};
+  initArchiveSystem();
+  /* 整机备份菜单（🗄 数据 ▾） */
+  const hideDataMenu=()=>$("#dataBakPanel").classList.remove("show");
+  $("#dataBakBtn").onclick=e=>{e.stopPropagation();const p=$("#dataBakPanel");p.classList.toggle("show");};
+  $("#miExportFull").onclick=()=>{hideDataMenu();exportFullData();};
+  $("#miImportFull").onclick=()=>{hideDataMenu();$("#fullBakFile").click();};
+  $("#fullBakFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)importFullFile(f);};
+
+  /* 云存档（GitHub Contents API） */
+  $("#btnCloud").onclick=()=>openCloudPanel();
+  $("#btnCloudClose").onclick=()=>{$("#cloudMask").style.display="none";ghSaveConfig();};
+  $("#cloudMask").onclick=e=>{if(e.target.id==="cloudMask"){$("#cloudMask").style.display="none";ghSaveConfig();}};
+  ["ghRepo","ghPath","ghBranch","ghToken","ghRemember","ghIncludeArchives","ghAutoSync"].forEach(id=>{
+    const el=$("#"+id);if(!el)return;
+    el.addEventListener("change",()=>{
+      ghSaveConfig();
+      if(id==="ghAutoSync"){
+        if(el.checked){
+          if(!ghGetToken()){ghSetStatus('<span style="color:#b91c1c">自动上传需要先填写访问令牌 (PAT)。</span>');}
+          else{ghSetStatus("已开启编辑后自动上传：每次保存约 3 秒后静默上传。");scheduleGhAutoSync();}
+        }else{if(!ghGetSync().syncedAt)ghSetStatus("尚未同步。点「⬆ 上传到 GitHub」建立首次云存档。");}
+      }
+    });
+  });
+  $("#ghBtnTest").onclick=ghTestConn;
+  $("#ghBtnUpload").onclick=ghConfirmUpload;
+  $("#ghBtnDiff").onclick=ghShowDiff;
+  $("#ghBtnForce").onclick=ghConfirmForce;
+  $("#ghBtnPull").onclick=ghConfirmPull;
+}
+async function init(){
+  bind();loadRecords();loadProjMeta();startAutoSave();updateTplStatus();renderTable();updateUndoBtns();
+  await initArchiveStore();
+  ghLoadConfig();updateGhStatus();checkAutoSave();
+  await loadFromCache(true);
+}
+init();
+</script>
+</body>
+</html>
