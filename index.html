@@ -956,31 +956,71 @@ function parseMetaFromFileName(fileName){
   if(!m)return null;
   return {no:m[1].trim(),name:m[2].trim(),ver:m[3].trim()};
 }
-/* 从导出工作簿的 docProps/core.xml 读取项目信息（文件名被改过时的兜底） */
+/* 从导出工作簿标题「项目号_项目名称_R版本」兜底识别项目信息 */
+function parseMetaFromTitle(title){
+  const m=String(title||"").trim().match(/^(.+?)_(.+?)_R([^_]+)$/);
+  if(!m)return null;
+  return {no:m[1].trim(),name:m[2].trim(),ver:m[3].trim()};
+}
+/* 从导出工作簿的 docProps/core.xml 读取项目信息（文件名被改过时的兜底）。
+   即使描述被 Excel/WPS 截断或改写，只要还带 PipeGradeMeta 标记 / creator「管道等级表」，
+   仍按本工具导出的结果表处理（手改星号改为与选型库逐格对比识别）。 */
 function readMetaFromWorkbook(files){
   try{
     const bytes=files&&files["docProps/core.xml"];if(!bytes)return null;
     const xml=new TextDecoder("utf-8").decode(bytes);
+    let marker=null;
     const dm=xml.match(/<dc:description[^>]*>([\s\S]*?)<\/dc:description>/);
-    if(dm){const t=unesc(dm[1]),i=t.indexOf("PipeGradeMeta:");if(i>=0){const j=JSON.parse(t.slice(i+"PipeGradeMeta:".length));if(j&&typeof j==="object")return {no:String(j.no||""),name:String(j.name||""),ver:String(j.ver||""),mods:Array.isArray(j.mods)?j.mods:null};}}
+    if(dm){
+      const t=unesc(dm[1]),i=t.indexOf("PipeGradeMeta:");
+      if(i>=0){
+        marker={no:"",name:"",ver:"",mods:null};
+        try{
+          const j=JSON.parse(t.slice(i+"PipeGradeMeta:".length));
+          if(j&&typeof j==="object")marker={no:String(j.no||""),name:String(j.name||""),ver:String(j.ver||""),mods:Array.isArray(j.mods)?j.mods:null};
+        }catch(e){}
+      }
+    }
+    if(!marker&&/<dc:creator[^>]*>\s*管道等级表\s*<\/dc:creator>/.test(xml))marker={no:"",name:"",ver:"",mods:null};
+    if(!marker)return null;
+    if(!marker.no&&!marker.name&&!marker.ver){
+      const tm=xml.match(/<dc:title[^>]*>([\s\S]*?)<\/dc:title>/);
+      const tmeta=tm?parseMetaFromTitle(unesc(tm[1])):null;
+      if(tmeta)Object.assign(marker,tmeta);
+    }
+    return marker;
   }catch(e){}
   return null;
 }
 /* 把导出的《等级索引表》数据行还原为登记行。
-   mods：导出时内嵌的逐行「被手改列 → 库中原值」，据此恢复红色 *；
-   旧版导出文件没有 mods（或 Excel 里手工新增的行）时，拿当前选型库按内容反查原行。 */
+   mods：导出时内嵌的逐行「被手改列 → 库中原值」，用来还原导出时的星号；
+   refLib：已加载的完整选型库。两路都优先与完整选型库逐格对比，因此
+   ① 旧版导出文件没有 mods、② 导出后又在 Excel / WPS 里改过格子、③ Excel 里手工新增的行，
+   只要选型库里有对应原行，都能识别出差异并标 *。未加载完整选型库时（冷启动）只信内嵌 mods。 */
 function recordsFromExportedExcel(lib,mods,refLib){
+  const trusted=refLib||null;
   const rows=lib.indexRows.map((r,i)=>{
     const vals={};
     for(const m of lib.colMeta){const v=r.vals[m.col];if(v!=null&&norm(v)!=="")vals[m.col]=v;}
     vals.A=String(i+1);
     const md=Array.isArray(mods)?mods[i]:null;
-    let src;
+    let src=null;
     if(md&&typeof md==="object"){
-      src={...vals};
-      for(const k in md){const ov=md[k];if(ov==null||ov==="")delete src[k];else src[k]=String(ov);}
-    }else{
-      const base=findLibSourceRow(vals,refLib||lib);
+      let has=false;
+      const cand={...vals};
+      for(const k in md){
+        has=true;
+        const ov=md[k];
+        if(ov==null||ov==="")delete cand[k];else cand[k]=String(ov);
+      }
+      if(has){
+        /* 用内嵌记录还原出库中原值，再到完整选型库里定位完整原行（避免漏掉导出后在 Excel 里的新改动） */
+        const base=trusted?(findLibExactRow(cand,trusted)||findLibSourceRow(cand,trusted)):null;
+        src=base?{...base}:cand;
+      }
+    }
+    if(!src){
+      const base=trusted?findLibSourceRow(vals,trusted):null;
       src=base?{...base}:{...vals};
     }
     return {id:uid(),vals,src};
@@ -2632,6 +2672,18 @@ function mapCsvHeader(header,meta){
 /* 在当前选型库中反查某一行登记对应的库中原行：
    1) 整行完全一致 → 未手改；2) 用 物料代码(C)+介质名称(D) / C / D 逐级缩小候选池，
    取与当前行一致列数最多的库行（且不能同分并列、至少一半列一致），手改过的格子即相对该行比较。 */
+function findLibExactRow(vals,lib){
+  lib=lib||LIB;
+  if(!lib||!lib.indexRows||!lib.indexRows.length||!lib.colMeta)return null;
+  const cols=lib.colMeta.map(m=>m.col).filter(c=>c!=="A");
+  if(!cols.length)return null;
+  const K=c=>norm(vals[c]??"");
+  outer:for(const r of lib.indexRows){
+    for(const c of cols){if(norm(r.vals?.[c]??"")!==K(c))continue outer;}
+    return r.vals;
+  }
+  return null;
+}
 function findLibSourceRow(vals,lib){
   lib=lib||LIB;
   if(!lib||!lib.indexRows||!lib.indexRows.length||!lib.colMeta)return null;
@@ -2640,10 +2692,8 @@ function findLibSourceRow(vals,lib){
   const K=c=>norm(vals[c]??"");
   const same=(r,c)=>norm(r.vals?.[c]??"")===K(c);
   /* 1) 整行一致 */
-  outer:for(const r of lib.indexRows){
-    for(const c of cols){if(!same(r,c))continue outer;}
-    return r.vals;
-  }
+  const exact=findLibExactRow(vals,lib);
+  if(exact)return exact;
   /* 2) 候选池逐级放宽后按一致列数打分 */
   const score=r=>{let s=0;for(const c of cols)if(K(c)!==""&&same(r,c))s++;return s;};
   const kc=K("C"),kd=K("D");
@@ -3103,7 +3153,7 @@ async function handleImport(file){
           lead:`文件「${file.name}」识别为本工具导出的《管道等级表》，解析出 ${rows.length} 行登记。`,
           desc:"已加载完整选型库，只更新右侧表格与项目信息，不覆盖选型库",
           meta,metaFrom,
-          compareNote:"（导出文件内嵌的手改记录会直接恢复）",
+          compareNote:"（导出前的星号与导出后在 Excel 里改过的格子都能识别）",
           rows,lib:LIB
         });
         return;
@@ -3114,7 +3164,7 @@ async function handleImport(file){
         lead:`文件「${file.name}」识别为本工具导出的《管道等级表》，解析出 ${nRows} 行登记。`,
         desc:`当前未加载完整选型库，确认导入后再完整解析工作簿，以文件内保留的 ${nRows} 行作为候选库`,
         meta,metaFrom,
-        compareNote:"（导出文件内嵌的手改记录会直接恢复）",
+        compareNote:"（导出前的星号与导出后在 Excel 里改过的格子都能识别）",
         onPick:async mode=>{
           setParseProgress(35,"解析完整工作簿，构建候选库…");
           try{
